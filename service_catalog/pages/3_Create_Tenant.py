@@ -5,10 +5,10 @@ Creates a new EVPN tenant with initial VRFs and VLANs on a fabric via a proposed
 
 import streamlit as st  # type: ignore[import-untyped]
 from utils import (
-    get_client,
     INFRAHUB_ADDRESS,
     display_error,
     display_success,
+    get_client,
 )
 from utils.api import InfrahubAPIError, InfrahubConnectionError, InfrahubGraphQLError
 
@@ -26,10 +26,12 @@ def main() -> None:
         "The tenant can then have VRFs and network segments added to it."
     )
 
+    st.caption(f"New requests start from `{st.session_state.default_branch}`.")
+
     # Fetch fabrics
     try:
-        fabrics = client.get_fabrics()
-    except (InfrahubConnectionError, InfrahubGraphQLError) as e:
+        fabrics = client.get_fabrics(st.session_state.default_branch)
+    except InfrahubAPIError as e:
         display_error("Unable to fetch data from Infrahub", str(e))
         st.stop()
         return
@@ -79,6 +81,7 @@ def main() -> None:
         try:
             with st.spinner(f"Creating branch '{branch_name}'..."):
                 client.create_branch(branch_name)
+            st.session_state.pop("branches", None)
             st.info(f"Branch `{branch_name}` created")
 
             with st.spinner(f"Creating tenant '{tenant_name}'..."):
@@ -107,13 +110,16 @@ def main() -> None:
             with st.spinner("Running AVD generators — this may take a few minutes..."):
                 results = client.run_avd_pipeline(branch=branch_name)
             if results.get("hostvars"):
-                st.success("Hostvars generated")
+                st.info("Hostvar generation requested.")
             if results.get("structured_config"):
-                st.success("Structured configs generated")
+                st.info("Structured config generation requested.")
+            if not all(results.values()):
+                st.warning("Some generator requests failed. Check the Infrahub tasks before reviewing the config diff.")
 
             with st.spinner("Creating proposed change..."):
                 pc = client.create_proposed_change(
                     branch=branch_name,
+                    destination_branch=st.session_state.default_branch,
                     name=f"Add tenant: {tenant_name}",
                     description=f"Create EVPN tenant '{tenant_name}' (VNI base {vni_base}) on {', '.join(fabric_names)}",
                 )
@@ -121,6 +127,7 @@ def main() -> None:
             pc_url = client.get_proposed_change_url(pc["id"])
             display_success(f"Tenant '{tenant_name}' created successfully!")
             st.link_button("View Proposed Change", pc_url)
+            st.page_link("pages/5_Requests.py", label="Track request", query_params={"request": pc["id"]})
 
         except InfrahubConnectionError as e:
             display_error("Connection error", str(e))

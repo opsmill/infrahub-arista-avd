@@ -1,207 +1,116 @@
-"""Infrahub Service Catalog - Dashboard Page.
+"""Service Catalog landing page and branch inventory."""
 
-Displays fabrics, tenants, VRFs, and devices with branch selection.
-"""
+from urllib.parse import urlencode
 
-import streamlit as st  # type: ignore[import-untyped]
-from utils import (
-    get_client,
-    DEFAULT_BRANCH,
-    INFRAHUB_ADDRESS,
-    INFRAHUB_UI_URL,
-    display_error,
-)
-from utils.api import InfrahubConnectionError, InfrahubGraphQLError
-
-# Read branch from query params, falling back to session state / default
-query_params = st.query_params
-if "branch" in query_params:
-    initial_branch = query_params["branch"]
-elif "selected_branch" in st.session_state:
-    initial_branch = st.session_state.selected_branch
-else:
-    initial_branch = DEFAULT_BRANCH
-
-st.session_state.selected_branch = initial_branch
-
-if "infrahub_url" not in st.session_state:
-    st.session_state.infrahub_url = INFRAHUB_ADDRESS
-
-
-def _set_branch(branch: str) -> None:
-    """Update branch in session state and query params."""
-    st.session_state.selected_branch = branch
-    st.query_params["branch"] = branch
+import streamlit as st
+from utils import display_error, get_client
+from utils.api import InfrahubAPIError
 
 
 def main() -> None:
-    """Main function to render the dashboard."""
+    """Render the workflow entry points and inventory."""
     client = get_client()
-
-    st.title("Infrahub Service Catalog")
-    st.markdown("View and manage network services for your AI datacenter infrastructure.")
-
-    # Branch selector in sidebar
-    st.sidebar.markdown("---")
-    st.sidebar.subheader("Branch Selection")
-
-    try:
-        if "branches" not in st.session_state:
-            with st.spinner("Loading branches..."):
-                st.session_state.branches = client.get_branches()
-
-        branches = st.session_state.branches
-
-        if branches:
-            branch_names = [branch["name"] for branch in branches]
-
-            try:
-                default_index = branch_names.index(st.session_state.selected_branch)
-            except ValueError:
-                default_index = 0
-                _set_branch(branch_names[0] if branch_names else DEFAULT_BRANCH)
-
-            selected_branch = st.sidebar.selectbox(
-                "Select Branch",
-                options=branch_names,
-                index=default_index,
-                help="Choose a branch to view its infrastructure resources",
-                key="branch_selector",
-            )
-
-            if selected_branch != st.session_state.selected_branch:
-                _set_branch(selected_branch)
-                st.rerun()
-        else:
-            st.sidebar.warning("No branches found")
-
-    except InfrahubConnectionError as e:
-        display_error("Unable to connect to Infrahub", str(e))
-        st.stop()
-    except InfrahubGraphQLError as e:
-        display_error("GraphQL Error", str(e))
-        st.stop()
-
-    # Ensure query param stays in sync
-    st.query_params["branch"] = st.session_state.selected_branch
-    st.sidebar.info(f"Current Branch: **{st.session_state.selected_branch}**")
-
     branch = st.session_state.selected_branch
 
-    # Main content
-    st.markdown("---")
+    st.title("Network Service Catalog")
+    st.markdown("Explore your Arista fabric and request network changes for review in Infrahub.")
+    st.caption(f"Viewing branch `{branch}`")
 
-    # Fabrics section
-    st.header("Fabrics")
+    with st.container(border=True):
+        headline, action = st.columns([3, 1], vertical_alignment="center")
+        with headline:
+            st.subheader("Fabric topology")
+            st.write("Explore pods, racks, switches, and cabling.")
+        with action:
+            if st.button("Explore fabric", type="primary", icon=":material/account_tree:", width="stretch"):
+                st.switch_page("pages/4_Fabric_View.py", query_params={"branch": branch})
 
+    for column, (page, label, icon, description) in zip(
+        st.columns(3),
+        (
+            ("1_Create_Segment.py", "Add network segment", "lan", "Add a VLAN and gateway to an EVPN tenant."),
+            ("2_Add_Server.py", "Add server", "dns", "Provision a server from a template in a compute rack."),
+            ("3_Create_Tenant.py", "Create tenant", "group", "Set up an EVPN tenant on one or more fabrics."),
+        ),
+        strict=True,
+    ):
+        with column, st.container(border=True):
+            st.page_link(f"pages/{page}", label=label, icon=f":material/{icon}:")
+            st.write(description)
+
+    st.page_link("pages/5_Requests.py", label="Track service requests", icon=":material/assignment:")
+
+    st.subheader("Branch inventory")
     try:
-        with st.spinner(f"Loading fabrics from branch '{branch}'..."):
+        with st.spinner("Loading inventory…"):
             fabrics = client.get_fabrics(branch)
-
-        if fabrics:
-            for fabric in fabrics:
-                fabric_name = fabric.get("name", {}).get("value", "Unknown")
-                fabric_id = fabric.get("id", "")
-                fabric_link = f"{INFRAHUB_UI_URL}/objects/NetworkFabric/{fabric_id}?branch={branch}"
-
-                with st.expander(f"**{fabric_name}**", expanded=True):
-                    st.link_button("View in Infrahub", fabric_link)
-
-            st.caption(f"Found {len(fabrics)} fabric(s)")
-        else:
-            st.info("No fabrics found in this branch.")
-
-    except (InfrahubConnectionError, InfrahubGraphQLError) as e:
-        display_error("Error fetching fabrics", str(e))
-
-    # Tenants section
-    st.markdown("---")
-    st.header("EVPN Tenants")
-
-    try:
-        with st.spinner("Loading tenants..."):
             tenants = client.get_tenants(branch)
-
-        if tenants:
-            tenant_data = []
-            for t in tenants:
-                fabric_names = ", ".join(e["node"]["name"]["value"] for e in t.get("fabrics", {}).get("edges", []))
-                tenant_data.append(
-                    {
-                        "Tenant": t.get("name", {}).get("value", ""),
-                        "VNI Base": t.get("mac_vrf_vni_base", {}).get("value", ""),
-                        "Fabrics": fabric_names,
-                    }
-                )
-            st.dataframe(tenant_data, use_container_width=True, hide_index=True)
-            st.caption(f"Found {len(tenants)} tenant(s)")
-        else:
-            st.info("No EVPN tenants found.")
-
-    except (InfrahubConnectionError, InfrahubGraphQLError) as e:
-        display_error("Error fetching tenants", str(e))
-
-    # VRFs section
-    st.markdown("---")
-    st.header("VRFs")
-
-    try:
-        with st.spinner("Loading VRFs..."):
             vrfs = client.get_vrfs(branch)
-
-        if vrfs:
-            vrf_data = []
-            for v in vrfs:
-                tenant_node = (v.get("tenant") or {}).get("node") or {}
-                vrf_data.append(
-                    {
-                        "VRF": v.get("name", {}).get("value", ""),
-                        "VNI": v.get("vrf_vni", {}).get("value", ""),
-                        "Tenant": (tenant_node.get("name") or {}).get("value", ""),
-                    }
-                )
-            st.dataframe(vrf_data, use_container_width=True, hide_index=True)
-            st.caption(f"Found {len(vrfs)} VRF(s)")
-        else:
-            st.info("No VRFs found.")
-
-    except (InfrahubConnectionError, InfrahubGraphQLError) as e:
-        display_error("Error fetching VRFs", str(e))
-
-    # Devices summary
-    st.markdown("---")
-    st.header("Devices")
-
-    try:
-        with st.spinner("Loading device summary..."):
-            query = """
-            query {
-                DcimDevice(role__values: ["super_spine", "spine", "leaf", "l2leaf"]) {
-                    count
-                    edges { node { role { value } } }
+            counts = client.execute_graphql(
+                """
+                query {
+                    spines: DcimDevice(role__values: ["spine", "super_spine"]) { count }
+                    leafs: DcimDevice(role__values: ["leaf", "l2leaf"]) { count }
                 }
-            }
-            """
-            result = client.execute_graphql(query, branch=branch)
-            devices = result.get("DcimDevice", {})
-            total = devices.get("count", 0)
+                """,
+                branch=branch,
+            )
+    except InfrahubAPIError as exc:
+        display_error("Unable to load branch inventory.", str(exc))
+        return
 
-            if total > 0:
-                role_counts: dict[str, int] = {}
-                for edge in devices.get("edges", []):
-                    role = edge["node"]["role"]["value"]
-                    role_counts[role] = role_counts.get(role, 0) + 1
+    devices = counts["spines"]["count"] + counts["leafs"]["count"]
+    for column, (label, count) in zip(
+        st.columns(4),
+        (("Fabrics", len(fabrics)), ("Switches", devices), ("EVPN tenants", len(tenants)), ("VRFs", len(vrfs))),
+        strict=True,
+    ):
+        column.metric(label, count, border=True)
 
-                cols = st.columns(len(role_counts))
-                for i, (role, count) in enumerate(sorted(role_counts.items())):
-                    cols[i].metric(role.replace("_", " ").title(), count)
-
-                st.caption(f"{total} total devices")
-            else:
-                st.info("No devices found. Run the fabric generators to create devices.")
-
-    except (InfrahubConnectionError, InfrahubGraphQLError) as e:
-        display_error("Error fetching devices", str(e))
+    with st.expander("Inventory details"):
+        if fabrics:
+            st.dataframe(
+                [
+                    {
+                        "Fabric": fabric["name"]["value"],
+                        "Infrahub": f"{client.ui_url}/objects/NetworkFabric/{fabric['id']}?{urlencode({'branch': branch})}",
+                    }
+                    for fabric in fabrics
+                ],
+                column_config={"Infrahub": st.column_config.LinkColumn(display_text="View fabric")},
+                hide_index=True,
+                width="stretch",
+            )
+        if tenants:
+            st.dataframe(
+                [
+                    {
+                        "Tenant": tenant["name"]["value"],
+                        "VNI base": (tenant.get("mac_vrf_vni_base") or {}).get("value"),
+                        "Fabrics": ", ".join(
+                            edge["node"]["name"]["value"] for edge in (tenant.get("fabrics") or {}).get("edges", [])
+                        ),
+                    }
+                    for tenant in tenants
+                ],
+                hide_index=True,
+                width="stretch",
+            )
+        if vrfs:
+            st.dataframe(
+                [
+                    {
+                        "VRF": vrf["name"]["value"],
+                        "VNI": (vrf.get("vrf_vni") or {}).get("value"),
+                        "Tenant": (((vrf.get("tenant") or {}).get("node") or {}).get("name") or {}).get("value"),
+                    }
+                    for vrf in vrfs
+                ],
+                hide_index=True,
+                width="stretch",
+            )
+        if not (fabrics or tenants or vrfs):
+            st.info("This branch has no fabrics, tenants, or VRFs.")
 
 
 main()

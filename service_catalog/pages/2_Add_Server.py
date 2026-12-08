@@ -6,27 +6,14 @@ via a proposed change workflow.
 
 import streamlit as st  # type: ignore[import-untyped]
 from utils import (
-    get_client,
-    DEFAULT_BRANCH,
     INFRAHUB_ADDRESS,
     INFRAHUB_UI_URL,
     InfrahubClient,
     display_error,
     display_success,
+    get_client,
 )
 from utils.api import InfrahubAPIError, InfrahubConnectionError, InfrahubGraphQLError
-
-# Read branch from query params, falling back to session state / default
-query_params = st.query_params
-if "branch" in query_params:
-    initial_branch = query_params["branch"]
-elif "selected_branch" in st.session_state:
-    initial_branch = st.session_state.selected_branch
-else:
-    initial_branch = DEFAULT_BRANCH
-
-st.session_state.selected_branch = initial_branch
-st.query_params["branch"] = st.session_state.selected_branch
 
 if "infrahub_url" not in st.session_state:
     st.session_state.infrahub_url = INFRAHUB_ADDRESS
@@ -40,7 +27,8 @@ def main() -> None:
     st.title("Add Server")
     st.markdown("Add a new physical server to a compute rack in the fabric.")
 
-    branch = st.session_state.selected_branch
+    branch = st.session_state.default_branch
+    st.caption(f"New requests start from `{branch}`.")
 
     # Fetch compute racks and server templates
     try:
@@ -103,6 +91,7 @@ def main() -> None:
             branch_name = f"add-server-{server_name.lower().replace(' ', '-')}"
             with st.spinner(f"Creating branch '{branch_name}'..."):
                 client.create_branch(branch_name)
+            st.session_state.pop("branches", None)
 
             # Create the server
             with st.spinner(f"Creating server '{server_name}'..."):
@@ -114,16 +103,11 @@ def main() -> None:
                     template_id=template_id,
                 )
 
-            # Wait for Infrahub to run generators (server cabling + AVD cascade)
-            import time
-
-            with st.spinner("Waiting for generators to complete (60s)..."):
-                time.sleep(60)
-
             # Create proposed change
             with st.spinner("Creating proposed change..."):
                 pc = client.create_proposed_change(
                     branch=branch_name,
+                    destination_branch=branch,
                     name=f"Add server: {server_name}",
                     description=f"Create server '{server_name}' in rack {rack_options[rack_id]} using template '{template_options[template_id]}'",
                 )
@@ -131,12 +115,14 @@ def main() -> None:
             pc_url = client.get_proposed_change_url(pc["id"])
             server_url = f"{INFRAHUB_UI_URL}/objects/ComputePhysicalServer/{server['id']}?branch={branch_name}"
 
-            display_success(f"Server '{server_name}' created successfully!")
+            display_success(f"Server '{server_name}' added to the change branch.")
+            st.caption("Follow cabling and AVD generation in Requests.")
             col1, col2 = st.columns(2)
             with col1:
                 st.link_button("View Server", server_url)
             with col2:
                 st.link_button("View Proposed Change", pc_url)
+            st.page_link("pages/5_Requests.py", label="Track request", query_params={"request": pc["id"]})
 
         except InfrahubConnectionError as e:
             display_error("Connection error", str(e))

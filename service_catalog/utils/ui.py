@@ -5,7 +5,8 @@ import streamlit as st
 
 def display_logo() -> None:
     """Display the Infrahub branding in the sidebar."""
-    st.sidebar.markdown("### Infrahub Service Catalog")
+    st.sidebar.markdown("**Infrahub**")
+    st.sidebar.caption("Arista AVD Service Catalog")
 
 
 def display_error(message: str, details: str | None = None) -> None:

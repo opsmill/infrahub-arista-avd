@@ -11,3 +11,19 @@ hideTopBar = false
 [runner]
 # Faster script reruns
 fastReruns = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#08738f"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f6f8"
+textColor = "#192b3a"
+codeTextColor = "#20536a"
+borderColor = "#d8e3e9"
+baseRadius = "medium"
+font = "sans-serif"
+showSidebarBorder = true
+showWidgetBorder = true
