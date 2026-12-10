@@ -258,104 +258,44 @@ class InfrahubClient:
         result = self.execute_graphql(query, branch=branch)
         return [e["node"] for e in result.get("IpamL2Domain", {}).get("edges", [])]
 
-    def _resolve_target_id(self, name: str, branch: str = "main") -> str | None:
-        """Resolve a node name to its ID by searching common types."""
-        for kind in ["NetworkFabric", "NetworkPod", "LocationRack", "DcimDevice"]:
-            try:
-                query = f'{{ {kind}(name__value: "{name}") {{ edges {{ node {{ id }} }} }} }}'
-                result = self.execute_graphql(query, branch=branch)
-                edges = result.get(kind, {}).get("edges", [])
-                if edges:
-                    return edges[0]["node"]["id"]
-            except Exception:  # noqa: BLE001
-                continue
-        return None
-
-    def _run_generator(
-        self, generator_name: str, branch: str = "main", timeout: int = 600, target: str | None = None
-    ) -> str | bool:
-        """Trigger a generator run.
-
-        Args:
-            generator_name: Name of the generator definition
-            branch: Branch to run on
-            timeout: Max seconds to wait for the HTTP call
-            target: Optional target object name (e.g. fabric name) to run for a specific member
-
-        Returns task ID string if submitted, True if ok without task ID, False on failure.
-        """
-        import httpx as _httpx
-
-        # Find the generator definition ID
-        query = """
-        query($name: String!) {
-            CoreGeneratorDefinition(name__value: $name) {
-                edges { node { id } }
-            }
-        }
-        """
-        result = self.execute_graphql(query, {"name": generator_name}, branch=branch)
-        edges = result.get("CoreGeneratorDefinition", {}).get("edges", [])
+    def submit_generator(self, name: str, branch: str, *, target_ids: list[str] | None = None) -> str | None:
+        """Submit a generator with the current account and return its task ID."""
+        definitions = self.execute_graphql(
+            """query($name: String!) {
+                CoreGeneratorDefinition(name__value: $name) { edges { node { id } } }
+            }""",
+            {"name": name},
+            branch=branch,
+        )
+        edges = definitions.get("CoreGeneratorDefinition", {}).get("edges", [])
         if not edges:
-            raise InfrahubAPIError(f"Generator '{generator_name}' not found")
+            raise InfrahubAPIError(f"Generator '{name}' not found.")
 
-        gen_id = edges[0]["node"]["id"]
-
-        mutation = """
-        mutation CoreGeneratorDefinitionRun(
-            $generatorId: String!,
-            $waitUntilCompletion: Boolean,
-            $targetNodeIds: [String!]
-        ) {
-            CoreGeneratorDefinitionRun(
-                wait_until_completion: $waitUntilCompletion
-                data: { id: $generatorId, nodes: $targetNodeIds }
-            ) {
-                task { id }
-            }
-        }
-        """
-
-        variables: dict[str, Any] = {
-            "generatorId": gen_id,
-            "waitUntilCompletion": False,
-        }
-
-        if target:
-            target_id = self._resolve_target_id(target, branch)
-            if target_id:
-                variables["targetNodeIds"] = [target_id]
-
-        headers = {"Content-Type": "application/json"}
-        if self.api_token:
-            headers["X-INFRAHUB-KEY"] = self.api_token
-
-        try:
-            resp = _httpx.post(
-                f"{self.base_url}/graphql/{branch}",
-                json={"query": mutation, "variables": variables},
-                headers=headers,
-                timeout=30,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                task = data.get("data", {}).get("CoreGeneratorDefinitionRun", {}).get("task", {})
-                return task.get("id") if task else True
-            return False
-        except _httpx.TimeoutException:
-            return False
+        result = self.execute_graphql(
+            """mutation($id: String!, $nodes: [String!]) {
+                CoreGeneratorDefinitionRun(wait_until_completion: false, data: {id: $id, nodes: $nodes}) {
+                    ok
+                    task { id }
+                }
+            }""",
+            {"id": edges[0]["node"]["id"], "nodes": target_ids or []},
+            branch=branch,
+        )
+        run = result.get("CoreGeneratorDefinitionRun") or {}
+        if not run.get("ok"):
+            raise InfrahubAPIError(f"Infrahub rejected '{name}'.")
+        return (run.get("task") or {}).get("id")
 
     def run_avd_pipeline(self, branch: str = "main") -> dict[str, bool]:
-        """Run the full AVD pipeline: hostvars then structured config.
-
-        Blocks until each generator completes. Returns status for each step.
-        """
-        results: dict[str, bool] = {}
-
-        results["hostvars"] = self._run_generator("generate-avd-device-hostvar", branch=branch, timeout=600)
-
-        results["structured_config"] = self._run_generator(
-            "generate-avd-device-structured-config", branch=branch, timeout=600
-        )
-
+        """Submit the AVD generator requests for the existing tenant workflow."""
+        results = {}
+        for step, generator in (
+            ("hostvars", "generate-avd-device-hostvar"),
+            ("structured_config", "generate-avd-device-structured-config"),
+        ):
+            try:
+                self.submit_generator(generator, branch)
+                results[step] = True
+            except InfrahubAPIError:
+                results[step] = False
         return results

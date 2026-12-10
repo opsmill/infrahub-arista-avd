@@ -11,3 +11,32 @@ hideTopBar = false
 [runner]
 # Faster script reruns
 fastReruns = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#6535A5"
+backgroundColor = "#F8F5F0"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#261D2C"
+codeTextColor = "#633488"
+linkColor = "#603193"
+borderColor = "#D9CEDC"
+baseRadius = "0.75rem"
+buttonRadius = "0.5rem"
+font = "sans-serif"
+headingFont = "serif"
+showSidebarBorder = true
+showWidgetBorder = true
+
+[theme.sidebar]
+primaryColor = "#C4A5F0"
+backgroundColor = "#272032"
+secondaryBackgroundColor = "#382C46"
+textColor = "#F8F4FB"
+codeTextColor = "#E7D2FF"
+linkColor = "#E3CCFF"
+borderColor = "#6E5B7A"
+headingFont = "sans-serif"

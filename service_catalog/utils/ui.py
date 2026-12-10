@@ -4,8 +4,25 @@ import streamlit as st
 
 
 def display_logo() -> None:
-    """Display the Infrahub branding in the sidebar."""
-    st.sidebar.markdown("### Infrahub Service Catalog")
+    """Identify the portal and its network context in the sidebar."""
+    st.sidebar.markdown("**Fabric Service Portal**")
+    st.sidebar.caption("Arista AVD")
+
+
+def display_request_links() -> None:
+    """Show the available provisioning workflows and their purpose."""
+    for column, (page, label, icon, description) in zip(
+        st.columns(3),
+        (
+            ("1_Create_Segment.py", "Add network segment", "lan", "Add a VLAN and gateway to an EVPN tenant."),
+            ("2_Add_Server.py", "Add server", "dns", "Provision a server from a template in a compute rack."),
+            ("3_Create_Tenant.py", "Create tenant", "group", "Set up an EVPN tenant on one or more fabrics."),
+        ),
+        strict=True,
+    ):
+        with column, st.container(border=True):
+            st.page_link(f"pages/{page}", label=label, icon=f":material/{icon}:")
+            st.write(description)
 
 
 def display_error(message: str, details: str | None = None) -> None:
