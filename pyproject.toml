@@ -14,7 +14,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "infrahub-sdk[all]>=1.24.0",
+    "infrahub-sdk[all]>=1.25.0",
     "infrahub-testcontainers>=1.12.5,<2",
     "invoke>=2.2.0",
     "mypy>=1.17.1",
@@ -27,7 +27,7 @@ dev = [
 ]
 catalog = [
     "streamlit>=1.30.0",
-    "infrahub-sdk>=1.24.0,<2.0.0",
+    "infrahub-sdk>=1.25.0,<2.0.0",
     "pandas>=2.0.0",
 ]
 
