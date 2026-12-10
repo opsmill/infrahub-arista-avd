@@ -11,6 +11,7 @@ from utils import (
     get_client,
 )
 from utils.api import InfrahubAPIError, InfrahubConnectionError, InfrahubGraphQLError
+from utils.help import portal_header
 
 if "infrahub_url" not in st.session_state:
     st.session_state.infrahub_url = INFRAHUB_ADDRESS
@@ -20,12 +21,7 @@ def main() -> None:
     """Render the Create Tenant page."""
     client = get_client()
 
-    st.title("Create Tenant")
-    st.markdown(
-        "Create a new EVPN tenant with VNI base allocation. "
-        "The tenant can then have VRFs and network segments added to it."
-    )
-
+    portal_header("Create Tenant", "Create an EVPN tenant on the fabrics you select.", "tenant")
     st.caption(f"New requests start from `{st.session_state.default_branch}`.")
 
     # Fetch fabrics

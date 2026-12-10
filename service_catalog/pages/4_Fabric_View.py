@@ -13,6 +13,7 @@ from uuid import uuid4
 import streamlit as st
 from utils import InfrahubClient, display_error, get_client
 from utils.api import InfrahubAPIError
+from utils.help import portal_header
 
 if TYPE_CHECKING:
     from streamlit_flow.elements import StreamlitFlowNode
@@ -172,7 +173,7 @@ def _render_topology(data: dict[str, Any], branch: str) -> None:
     cx = (max(total_slots - 1, 0) * slot_width) // 2
 
     # Fabric
-    nodes.append(_make_node("fabric", cx, fabric_y, fabric_name, "#2563eb", node_width))
+    nodes.append(_make_node("fabric", cx, fabric_y, fabric_name, "#6535a5", node_width))
 
     cursor = 0
     for pi in pod_infos:
@@ -184,9 +185,9 @@ def _render_topology(data: dict[str, Any], branch: str) -> None:
         pcx = (cursor * slot_width) + ((pi["w"] - 1) * slot_width) // 2
 
         if role == "fabric":
-            nodes.append(_make_node(pid, pcx, pod_y, f"{pn}\n{ss_count} SS", "#7c3aed", node_width))
+            nodes.append(_make_node(pid, pcx, pod_y, f"{pn}\n{ss_count} SS", "#325987", node_width))
         else:
-            nodes.append(_make_node(pid, pcx, pod_y, f"{pn}\n{spines} spines", "#059669", node_width))
+            nodes.append(_make_node(pid, pcx, pod_y, f"{pn}\n{spines} spines", "#24685c", node_width))
 
         edges.append(
             StreamlitFlowEdge(
@@ -210,7 +211,7 @@ def _render_topology(data: dict[str, Any], branch: str) -> None:
             l2s = [d["node"]["name"]["value"] for d in devs if d["node"].get("role", {}).get("value") == "l2leaf"]
 
             tag = f"{lc}L3" + (f"+{l2c}L2" if l2c else "")
-            rc = {"compute": "#b45309", "storage": "#b91c1c"}.get(rt, "#4b5563")
+            rc = {"compute": "#9b4a1f", "storage": "#9c3d5a"}.get(rt, "#4b5563")
             nodes.append(_make_node(rid, rx, rack_y, f"{rn}\n{rt} | {tag}", rc, node_width))
             edges.append(
                 StreamlitFlowEdge(
@@ -241,7 +242,7 @@ def _render_topology(data: dict[str, Any], branch: str) -> None:
         st.session_state.design_graph = StreamlitFlowState(nodes=nodes, edges=edges)
 
     st.caption(
-        ":blue[●] Fabric · :violet[●] Super-spine pod · :green[●] Pod · "
+        ":violet[●] Fabric · :blue[●] Super-spine pod · :green[●] Pod · "
         ":orange[●] Compute rack · :red[●] Storage rack · :gray[●] Other rack or L2 leaf"
     )
     streamlit_flow(
@@ -385,8 +386,8 @@ def _render_cabling_topology(client: InfrahubClient, fabric_name: str, branch: s
 
     # Group devices by role for layered positioning
     role_colors = {
-        "super_spine": "#7c3aed",
-        "spine": "#059669",
+        "super_spine": "#325987",
+        "spine": "#24685c",
         "leaf": "#d97706",
         "l2leaf": "#6b7280",
     }
@@ -627,7 +628,10 @@ def _render_generate_action(client: InfrahubClient, fabric_id: str, fabric_name:
         if branch != base_branch:
             st.info(f"Select `{base_branch}` in Viewing branch to start a regeneration request.")
             return
-        st.write(f"Regenerate devices, cabling, and AVD data for **{fabric_name}** on a new branch.")
+        st.write(
+            f"Regenerate devices, cabling, and AVD data for **{fabric_name}** on a new branch. "
+            "The portal opens a proposed change so you can follow generation and review the result."
+        )
         with st.form("regenerate_fabric", border=False):
             slug = re.sub(r"[^a-z0-9]+", "-", fabric_name.lower()).strip("-")[:35] or "fabric"
             name = st.text_input("Change branch prefix", value=f"generate-{slug}")
@@ -663,7 +667,7 @@ def main() -> None:
     """Render the topology and selected fabric details."""
     client = get_client()
     branch = st.session_state.selected_branch
-    st.title("Fabric Design")
+    portal_header("Fabric Design", "Explore the planned topology, physical cabling, and network services.", "fabric")
     st.caption(f"Viewing branch `{branch}`")
 
     try:

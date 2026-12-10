@@ -34,8 +34,13 @@ def get_client() -> InfrahubClient:
 def _show_sign_in_form() -> None:
     _, center, _ = st.columns([1, 2, 1])
     with center:
-        st.title("Infrahub Service Catalog")
-        st.markdown("Sign in with your Infrahub account to explore fabrics and request changes.")
+        st.title("Fabric Service Portal")
+        st.markdown("Explore your Arista fabric and request network changes with your Infrahub account.")
+        with st.popover("Sign-in help", icon=":material/help_outline:"):
+            st.write(
+                "Use the account you normally use for Infrahub. If you're trying a public sandbox, "
+                "look for the guest sign-in details in its instructions."
+            )
         with st.form("infrahub-sign-in"):
             username = st.text_input("Username")
             password = st.text_input("Password", type="password")

@@ -8,6 +8,7 @@ from uuid import uuid4
 import streamlit as st
 from utils import InfrahubClient, display_error, get_client
 from utils.api import InfrahubAPIError
+from utils.help import portal_header
 
 VLAN_CREATE = """
 mutation($name: String!, $vlan: BigInt!, $domain: String!) {
@@ -181,9 +182,19 @@ def _render_details(client: InfrahubClient, base_branch: str) -> None:
         left, right = st.columns(2)
         with left:
             name = st.text_input("Segment name", draft.name if draft else "", placeholder="e.g. web-services")
-            vlan = st.number_input("VLAN ID", 1, 4094, value=draft.vlan if draft else None, step=1)
+            vlan = st.number_input(
+                "VLAN ID",
+                1,
+                4094,
+                value=draft.vlan if draft else None,
+                step=1,
+                help="Choose a VLAN ID that is unused in the selected Layer 2 domain.",
+            )
             gateway = st.text_input(
-                "Gateway IP (CIDR)", draft.gateway if draft else "", placeholder="e.g. 10.10.100.1/24"
+                "Gateway IP (CIDR)",
+                draft.gateway if draft else "",
+                placeholder="e.g. 10.10.100.1/24",
+                help="Enter the IPv4 gateway address followed by the subnet prefix length.",
             )
         with right:
             domain_id = st.selectbox(
@@ -192,6 +203,7 @@ def _render_details(client: InfrahubClient, base_branch: str) -> None:
                 index=domain_ids.index(preferred_domain) if preferred_domain else None,
                 format_func=domains.__getitem__,
                 key=f"segment_domain_{fabric_id}",
+                help="The Layer 2 domain determines where the VLAN ID must be unique.",
             )
             if mode == "Use existing VRF":
                 vrf_ids = list(vrfs)
@@ -390,6 +402,9 @@ def _submit(client: InfrahubClient, segment: Segment) -> None:
 
 def _render_review(client: InfrahubClient, segment: Segment) -> None:
     st.subheader("Review network segment")
+    st.write(
+        "After you submit, follow generation and checks in Requests. The proposed change goes to Infrahub for review."
+    )
     with st.container(border=True):
         st.text(f"{segment.name}  ·  VLAN {segment.vlan}  ·  {segment.gateway}")
         st.text(f"{segment.fabric_name}  ·  {segment.tenant_name}  ·  {segment.domain_name}")
@@ -440,8 +455,7 @@ def main() -> None:
     """Render the details and confirmation screens."""
     client = get_client()
     base_branch = st.session_state.default_branch
-    st.title("Add network segment")
-    st.write("Add a VLAN and gateway to an EVPN tenant, then review the change in Infrahub.")
+    portal_header("Add network segment", "Add a VLAN and gateway to an EVPN tenant.", "segment")
     st.caption(f"New requests start from `{base_branch}`.")
     try:
         if st.session_state.get("segment_review"):

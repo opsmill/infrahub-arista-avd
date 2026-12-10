@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import streamlit as st
 from utils import display_error, get_client
 from utils.api import InfrahubAPIError
+from utils.help import contextual_help, portal_header
 from utils.request_status import (
     GENERATOR_STEPS,
     Request,
@@ -75,6 +76,7 @@ def _detail(request_id: str) -> None:
             del st.query_params["request"]
             st.rerun()
         auto_refresh = st.toggle("Auto-refresh progress", value=True)
+        contextual_help("requests")
     client = get_client()
     default_branch = st.session_state.default_branch
 
@@ -153,5 +155,5 @@ def _list() -> None:
 if request_id := st.query_params.get("request"):
     _detail(request_id)
 else:
-    st.title("Requests")
+    portal_header("Requests", "Follow your service changes through generation, checks, and review.", "requests")
     _list()

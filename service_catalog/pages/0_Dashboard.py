@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 import streamlit as st
 from utils import display_error, get_client
 from utils.api import InfrahubAPIError
+from utils.ui import display_request_links
 
 
 def main() -> None:
@@ -12,35 +13,38 @@ def main() -> None:
     client = get_client()
     branch = st.session_state.selected_branch
 
-    st.title("Network Service Catalog")
-    st.markdown("Explore your Arista fabric and request network changes for review in Infrahub.")
-    st.caption(f"Viewing branch `{branch}`")
-
-    with st.container(border=True):
-        headline, action = st.columns([3, 1], vertical_alignment="center")
-        with headline:
-            st.subheader("Fabric topology")
-            st.write("Explore pods, racks, switches, and cabling.")
-        with action:
-            if st.button("Explore fabric", type="primary", icon=":material/account_tree:", width="stretch"):
+    st.html("""
+        <style>
+            .st-key-portal-hero {
+                padding: clamp(1.35rem, 3vw, 2.5rem);
+                background:
+                    radial-gradient(ellipse at 90% 15%, #513373 0%, transparent 58%),
+                    #2D203C;
+                border-radius: 1.25rem;
+            }
+            .st-key-portal-hero h1 { color: #FFF9FF; padding-block-start: 0; }
+            .portal-hero-summary { color: #EBDCF4; max-width: 34rem; margin-bottom: 0; }
+        </style>
+    """)
+    with st.container(key="portal-hero"):
+        st.title("Fabric Service Portal")
+        st.html(
+            '<p class="portal-hero-summary">Explore your Arista fabric and request network changes '
+            "for review in Infrahub.</p>"
+        )
+        with st.container(horizontal=True):
+            if st.button("Explore fabric", type="primary", icon=":material/account_tree:"):
                 st.switch_page("pages/4_Fabric_View.py", query_params={"branch": branch})
+            if st.button("Open portal guide", icon=":material/help_outline:"):
+                st.switch_page("pages/6_Portal_Guide.py")
 
-    for column, (page, label, icon, description) in zip(
-        st.columns(3),
-        (
-            ("1_Create_Segment.py", "Add network segment", "lan", "Add a VLAN and gateway to an EVPN tenant."),
-            ("2_Add_Server.py", "Add server", "dns", "Provision a server from a template in a compute rack."),
-            ("3_Create_Tenant.py", "Create tenant", "group", "Set up an EVPN tenant on one or more fabrics."),
-        ),
-        strict=True,
-    ):
-        with column, st.container(border=True):
-            st.page_link(f"pages/{page}", label=label, icon=f":material/{icon}:")
-            st.write(description)
+    st.subheader("Request a change")
+    display_request_links()
 
     st.page_link("pages/5_Requests.py", label="Track service requests", icon=":material/assignment:")
 
     st.subheader("Branch inventory")
+    st.caption(f"Viewing branch `{branch}`")
     try:
         with st.spinner("Loading inventory…"):
             fabrics = client.get_fabrics(branch)

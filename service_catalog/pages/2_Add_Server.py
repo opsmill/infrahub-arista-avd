@@ -14,6 +14,7 @@ from utils import (
     get_client,
 )
 from utils.api import InfrahubAPIError, InfrahubConnectionError, InfrahubGraphQLError
+from utils.help import portal_header
 
 if "infrahub_url" not in st.session_state:
     st.session_state.infrahub_url = INFRAHUB_ADDRESS
@@ -24,8 +25,7 @@ def main() -> None:
 
     client = get_client()
 
-    st.title("Add Server")
-    st.markdown("Add a new physical server to a compute rack in the fabric.")
+    portal_header("Add Server", "Provision a server from a template in a compute rack.", "server")
 
     branch = st.session_state.default_branch
     st.caption(f"New requests start from `{branch}`.")

@@ -7,10 +7,10 @@ from utils.session import display_account, is_signed_in
 
 # Configure page layout - must be first Streamlit command
 st.set_page_config(
-    page_title="Infrahub Service Catalog",
-    page_icon="mdi:server",
+    page_title="Fabric Service Portal",
+    page_icon=":material/hub:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
     menu_items={"Get Help": None, "Report a bug": None, "About": None},
 )
 
@@ -25,16 +25,15 @@ service_catalog_pages = [
 
 requests_page = st.Page("pages/5_Requests.py", title="Requests", icon=":material/assignment:", url_path="requests")
 
-visibility_pages = [
-    st.Page("pages/4_Fabric_View.py", title="Fabric Design", icon=":material/account_tree:"),
-]
+fabric_page = st.Page("pages/4_Fabric_View.py", title="Fabric Design", icon=":material/account_tree:")
+guide_page = st.Page("pages/6_Portal_Guide.py", title="Portal guide", icon=":material/help_outline:", url_path="guide")
 
 # Create navigation with sections
 pg = st.navigation(
     {
-        "": [home_page],
-        "Service Catalog": [*service_catalog_pages, requests_page],
-        "Visibility": visibility_pages,
+        "Explore": [home_page, fabric_page],
+        "Request a change": service_catalog_pages,
+        "Track and learn": [requests_page, guide_page],
     },
     position="sidebar" if is_signed_in() else "hidden",
 )
@@ -66,7 +65,13 @@ def select_branch() -> None:
 
 if st.session_state.get("branch_selector") != requested:
     st.session_state.branch_selector = requested
-branch = st.sidebar.selectbox("Viewing branch", branch_names, key="branch_selector", on_change=select_branch)
+branch = st.sidebar.selectbox(
+    "Viewing branch",
+    branch_names,
+    key="branch_selector",
+    on_change=select_branch,
+    help="Controls the inventory and topology you see. Requests start from the default branch.",
+)
 st.session_state.selected_branch = branch
 if st.query_params.get("branch") != branch:
     st.query_params["branch"] = branch
