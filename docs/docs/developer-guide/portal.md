@@ -7,7 +7,7 @@ sidebar_position: 6
 
 # Portal
 
-The portal is a [Backstage](https://backstage.io) application in the `portal/` directory. People without API or CLI access use it to request day-2 changes and to view the fabrics. The request forms are Backstage software templates: each one checks the request, creates a branch, writes nodes with `<Kind>Create` mutations, runs the generators and waits for their result, then opens a proposed change. The how-to guides describe the forms from the requester's side, starting with [Add a network segment](../how-to/add-network-segment.md).
+The portal is a [Backstage](https://backstage.io) application in the `portal/` directory. People without API or CLI access use it to request day-2 changes and to view the fabrics. The request forms are Backstage software templates: each one checks the request, creates a branch, writes nodes with `<Kind>Create` mutations, runs the generators and waits for their result, then opens a proposed change. The how-to guides describe the forms from the point of view of the requester, starting with [Add a network segment](../how-to/add-network-segment.md).
 
 The portal uses the Infrahub plugins that OpsMill publishes to npm from [opsmill/infrahub-backstage](https://github.com/opsmill/infrahub-backstage), at exact versions. What those plugins do not provide is built in four internal packages in this repository.
 

@@ -29,7 +29,7 @@ Open the template list at `/create`, for example `http://localhost:7007/create`,
 | **Tenant** | An EVPN tenant. Required. | Chosen from the tenants on `main`. |
 | **L2 domain** | The L2 domain of the VLAN. Required. | Chosen from the L2 domains on `main`. |
 | **VLAN ID** | A number from 1 to 4094. The default is `100`. | No VLAN with this ID exists in the chosen L2 domain. |
-| **Gateway IP (CIDR)** | The SVI's virtual address as an IPv4 address in CIDR notation, for example `10.10.100.1/24`. Required. | The prefix length is from 1 to 31. For a prefix length of 30 or less, the address is not the network or broadcast address of its subnet. |
+| **Gateway IP (CIDR)** | The virtual address of the SVI as an IPv4 address in CIDR notation, for example `10.10.100.1/24`. Required. | The prefix length is from 1 to 31. For a prefix length of 30 or less, the address is not the network or broadcast address of its subnet. |
 | **VRF name** | Optional. Leave it empty to create the VLAN only. | No VRF with this name exists on the default branch. |
 | **VRF VNI** | Shown only when you enter a VRF name. A number from 1 to 16777215. The default is `100`. | Range only. |
 | **Target fabric** | The fabric the segment is for. Required. The portal writes the fabric name in the proposed change description. It does not link the VLAN, VRF or SVI to the fabric. | Chosen from the fabrics on `main`. |
