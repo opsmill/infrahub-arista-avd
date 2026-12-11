@@ -15,6 +15,7 @@ import httpx
 from dotenv import dotenv_values, load_dotenv, set_key, unset_key
 from infrahub_sdk import Config, InfrahubClientSync
 from infrahub_sdk.exceptions import ServerNotReachableError, ServerNotResponsiveError
+from infrahub_sdk.protocols import CoreAccountGroupSync, CoreAccountSync
 from infrahub_sdk.task.models import TaskFilter, TaskState
 from invoke import Context, task
 from invoke.exceptions import Exit
@@ -56,6 +57,19 @@ SANDBOX_SEED_FABRICS = "single-dc-l3ls"
 # generates its fabrics on this branch and merges it, as a visitor would.
 SANDBOX_GENERATION_BRANCH = "sandbox-generate-fabrics"
 SANDBOX_GENERATION_TIMEOUT_SECONDS = 1200
+# The Infrahub account the Backstage portal writes with. Its role and
+# permissions are in portal_permissions.yml; init-portal-account creates it.
+PORTAL_ACCOUNT_NAME = "backstage-portal"
+PORTAL_ACCOUNT_GROUP = "Backstage portal"
+PORTAL_PERMISSIONS_FILE = "portal_permissions.yml"
+PORTAL_API_KEY_MUTATION = """
+mutation ($name: String!) {
+  InfrahubAccountTokenCreate(data: { name: $name }) {
+    ok
+    object { token { value } }
+  }
+}
+"""
 SANDBOX_TASK_POLL_SECONDS = 10
 SANDBOX_ARTIFACT_DEFINITION = "avd_eos_configuration"
 # Generator and artifact runs can omit the branch in their task metadata.
@@ -109,6 +123,9 @@ def _initialize_secrets(env_path: Path) -> tuple[str, ...]:
         "INFRAHUB_API_TOKEN": lambda: api_token,
         "INFRAHUB_SECURITY_SECRET_KEY": lambda: str(uuid4()),
         "SEMAPHORE_ADMIN_PASSWORD": lambda: secrets.token_urlsafe(32),
+        # The Backstage portal's Infrahub account. Not required by Compose: the
+        # account and its token exist only after `load` (init-portal-account).
+        "PORTAL_INFRAHUB_PASSWORD": lambda: secrets.token_urlsafe(32),
     }
     missing = tuple(name for name in required_values if not existing.get(name))
 
@@ -801,6 +818,101 @@ def load(ctx: Context) -> None:
     with ctx.cd(MAIN_DIRECTORY_PATH):
         init_semaphore(ctx)
         _load_infrahub_content(ctx, selection)
+    init_portal_account(ctx)
+
+
+def _ensure_portal_account(client: InfrahubClientSync, password: str) -> bool:
+    """Create the portal account when it is missing and make it a member of its group.
+
+    Returns whether the account was created. The group, and the role that gives it
+    its permissions, come from portal_permissions.yml.
+    """
+    account = client.get(kind=CoreAccountSync, name__value=PORTAL_ACCOUNT_NAME, raise_when_missing=False)
+    created = account is None
+    if account is None:
+        account = client.create(
+            kind=CoreAccountSync,
+            name=PORTAL_ACCOUNT_NAME,
+            password=password,
+            account_type="User",
+            status="active",
+            description="Writes on request branches for the Backstage portal",
+        )
+        account.save()
+    group = client.get(kind=CoreAccountGroupSync, name__value=PORTAL_ACCOUNT_GROUP)
+    group.members.fetch()
+    if account.id not in {member.id for member in group.members.peers}:
+        group.members.add(account.id)
+        group.save()
+    return created
+
+
+def _create_portal_token(password: str) -> str:
+    """Sign in as the portal account and create an API token for it.
+
+    Infrahub generates the token value, and only the account itself can create its
+    token, from a password session.
+    """
+    client = InfrahubClientSync(
+        config=Config(address=INFRAHUB_ADDRESS, username=PORTAL_ACCOUNT_NAME, password=password)
+    )
+    result = client.execute_graphql(query=PORTAL_API_KEY_MUTATION, variables={"name": PORTAL_ACCOUNT_NAME})
+    return str(result["InfrahubAccountTokenCreate"]["object"]["token"]["value"])
+
+
+def _portal_token_works(token: str) -> bool:
+    """Whether Infrahub accepts the token as the portal account's."""
+    try:
+        response = httpx.post(
+            f"{INFRAHUB_ADDRESS}/graphql",
+            headers={"X-INFRAHUB-KEY": token},
+            json={"query": "query { AccountProfile { name { value } } }"},
+            timeout=30,
+        )
+        body = response.json()
+    except httpx.HTTPError, ValueError:
+        return False
+    profile = (body.get("data") or {}).get("AccountProfile") or {}
+    return bool(response.is_success and (profile.get("name") or {}).get("value") == PORTAL_ACCOUNT_NAME)
+
+
+@task(name="init-portal-account")
+def init_portal_account(ctx: Context) -> None:
+    """Create the Backstage portal's Infrahub account and its API token, when missing.
+
+    Needs PORTAL_INFRAHUB_PASSWORD (from init-secrets) and portal_permissions.yml
+    loaded. Writes PORTAL_INFRAHUB_TOKEN to .env only when it is empty, then
+    recreates the portal container so it reads the token. Never prints secrets.
+    """
+    password = os.environ.get("PORTAL_INFRAHUB_PASSWORD")
+    if not password:
+        raise Exit("PORTAL_INFRAHUB_PASSWORD is not set. Run `uv run invoke init-secrets` first.", code=1)
+
+    if _ensure_portal_account(_infrahub_client(), password):
+        print(f"Created the Infrahub account {PORTAL_ACCOUNT_NAME}.")
+
+    existing = dotenv_values(ENV_FILE_PATH) if ENV_FILE_PATH.exists() else {}
+    current = existing.get("PORTAL_INFRAHUB_TOKEN") or os.environ.get("PORTAL_INFRAHUB_TOKEN")
+    if current and _portal_token_works(current):
+        print("PORTAL_INFRAHUB_TOKEN is already set and accepted by Infrahub; it was kept.")
+        return
+    if current:
+        # For example after `invoke destroy`: the new instance does not know it.
+        print("PORTAL_INFRAHUB_TOKEN is not accepted by this Infrahub instance; creating a new one.")
+
+    token = _create_portal_token(password)
+    set_key(ENV_FILE_PATH, "PORTAL_INFRAHUB_TOKEN", token, quote_mode="never")
+    ENV_FILE_PATH.chmod(0o600)
+    os.environ["PORTAL_INFRAHUB_TOKEN"] = token
+    print("Wrote PORTAL_INFRAHUB_TOKEN to .env. The value was not displayed.")
+
+    if shutil.which("docker"):
+        with ctx.cd(MAIN_DIRECTORY_PATH):
+            ctx.run(
+                f"docker compose {COMPOSE_FILES} up -d --force-recreate portal",
+                pty=True,
+                env=_compose_lifecycle_environment(),
+            )
 
 
 @task(name="sandbox-setup")
@@ -928,6 +1040,8 @@ def _load_infrahub_content(ctx: Context, selection: SeedSelection) -> None:
     wait_for_repository_sync(REPOSITORY_NAME, timeout=REPOSITORY_SYNC_TIMEOUT_SECONDS)
     ctx.run("infrahubctl object load repository_checks.yml")
     ctx.run("infrahubctl object load triggers.yml")
+    # The Backstage portal's role and permissions; not branch-aware, so on main.
+    ctx.run(f"infrahubctl object load {PORTAL_PERMISSIONS_FILE}")
 
 
 @task

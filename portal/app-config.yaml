@@ -1,0 +1,124 @@
+---
+# Settings for local development (`yarn start`), with Infrahub on
+# http://localhost:8000. The container uses app-config.production.yaml on top
+# of this file; see specs/010-backstage-service-portal/contracts/portal-runtime.md.
+app:
+  title: Arista AVD portal
+  baseUrl: http://localhost:3000
+  packages: all
+  extensions:
+    - page:home:
+        config:
+          path: /
+          defaultConfig:
+            - component: AvdFabrics
+              column: 0
+              row: 0
+              width: 5
+              height: 6
+              movable: false
+              deletable: false
+              resizable: false
+            - component: InfrahubOpenProposedChanges
+              column: 5
+              row: 0
+              width: 5
+              height: 6
+              movable: false
+              deletable: false
+              resizable: false
+            - component: AvdTenants
+              column: 0
+              row: 6
+              width: 5
+              height: 6
+              movable: false
+              deletable: false
+              resizable: false
+            - component: AvdVrfs
+              column: 5
+              row: 6
+              width: 5
+              height: 6
+              movable: false
+              deletable: false
+              resizable: false
+            - component: AvdDeviceCounts
+              column: 0
+              row: 12
+              width: 10
+              height: 3
+              movable: false
+              deletable: false
+              resizable: false
+
+organization:
+  name: OpsMill
+
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+  csp:
+    connect-src: ["'self'", 'http:', 'https:']
+  cors:
+    origin: http://localhost:3000
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  database:
+    client: better-sqlite3
+    connection: ':memory:'
+
+infrahub:
+  # Where the backend reaches Infrahub, and where a browser reaches it (links).
+  address: http://localhost:8000
+  externalAddress: http://localhost:8000
+  # The backstage-portal account's API token; `uv run invoke load` writes it
+  # to the repository's .env file.
+  token: ${PORTAL_INFRAHUB_TOKEN}
+  defaultBranch: main
+  actions:
+    # The only mutations the templates may send (FR-022). The avd:* actions
+    # send CoreGeneratorDefinitionRun and CoreProposedChangeCreate themselves.
+    allowedMutations:
+      - BranchCreate
+      - EvpnTenantCreate
+      - IpamVLANCreate
+      - IpamVRFCreate
+      - EvpnSviCreate
+      - ComputePhysicalServerCreate
+
+proxy:
+  endpoints:
+    # Browser reads. No token is added: Infrahub serves them as anonymous
+    # requests, and refuses every mutation from an anonymous session (FR-021).
+    '/infrahub/graphql':
+      target: http://localhost:8000/graphql
+      allowedMethods: ['POST']
+      credentials: require
+
+auth:
+  providers:
+    guest:
+      userEntityRef: user:default/guest
+      dangerouslyAllowOutsideDevelopment: true
+
+catalog:
+  rules:
+    - allow: [User, Group, Template, Location]
+  locations:
+    # Paths are relative to the backend process: packages/backend in
+    # development, the image's working directory in production.
+    - type: file
+      target: ../../catalog/org.yaml
+    - type: file
+      target: ../../templates/create-tenant.yaml
+    - type: file
+      target: ../../templates/add-network-segment.yaml
+    - type: file
+      target: ../../templates/add-server.yaml
+    - type: file
+      target: ../../templates/generate-fabric.yaml
+
+permission:
+  enabled: true

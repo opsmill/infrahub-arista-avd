@@ -14,7 +14,7 @@ The local guides use `http://localhost` addresses and `uv run invoke` commands. 
 ## What the sandbox includes
 
 - **Infrahub**, with the schemas, menus, repository, check definition, and generator triggers already loaded, and one fabric, `Fabric-L3LS`, already generated. Its devices and their EOS configurations are on `main`.
-- **Service Catalog**, the Streamlit portal used by the day-2 guides. On the sandbox page, **Open the portal** opens it.
+- **The portal**, the Backstage application used by the day-2 guides. On the sandbox page, **Open the portal** opens it.
 
 The sandbox does not include:
 
@@ -36,11 +36,13 @@ Sign in to Infrahub with the visitor account shown on the [sandbox page](https:/
 
 [Provision your first fabric](./provision-first-fabric.md) explains each step in more detail. Skip the command-line alternative in its first step: the sandbox has no shell.
 
-### Day-2 workflows in the Service Catalog
+### Day-2 workflows in the portal
 
-Open the [Service Catalog](https://portal-demo-arista-avd.opsmill.app), then follow [Add a network segment](./how-to/add-network-segment.md), [Add a server](./how-to/add-server.md), [Create a tenant](./how-to/create-tenant.md), or [Regenerate a fabric](./how-to/regenerate-fabric.md). Each workflow creates a branch. Links from the catalog open that branch in the public Infrahub interface.
+Open the [portal](https://portal-demo-arista-avd.opsmill.app), then follow [Add a network segment](./how-to/add-network-segment.md), [Add a server](./how-to/add-server.md), [Create a tenant](./how-to/create-tenant.md), or [Regenerate a fabric](./how-to/regenerate-fabric.md). Each workflow creates a branch and opens a proposed change. Links from the portal open the proposed change, and for Add Server the server, in the public Infrahub interface.
 
-The Service Catalog asks you to sign in with the same visitor account you use for Infrahub. It makes every change with that account, so Infrahub applies the same permissions as in its own interface. To switch accounts, select **Sign out** in the sidebar.
+The portal signs you in as a guest. You do not sign in with a visitor account, and the portal does not use your Infrahub session. It makes every change with its own Infrahub account, `backstage-portal`, so Infrahub shows that account as the author of every change made from the portal. The branch and proposed change descriptions name the portal user, which is `Guest` for every visitor.
+
+The `backstage-portal` account can create tenants, VLANs, VRFs, SVIs and physical servers, and open proposed changes, only on branches other than `main`. It cannot change `main` or merge a proposed change. To merge a proposed change that the portal opened, sign in to Infrahub with the visitor account that can merge.
 
 ## Sandbox definition
 
@@ -55,14 +57,14 @@ The pipeline runs `uv run invoke sandbox-setup`. The task:
 3. Loads the `Common` seed data and the fabrics selected by `INFRAHUB_SEED_FABRICS`. When the variable is not set, it loads only `single-dc-l3ls`, which holds `Fabric-L3LS`.
 4. Registers `test-repository` as a read-only repository from `INFRAHUB_REPO_URL`, tracking the branch or tag in `INFRAHUB_REPO_REF` (`main` when it is not set). The repository is read-only because Infrahub checks that it can push to a read-write repository, and a public repository registered without credentials does not allow that.
 5. Waits up to 600 seconds for the repository to sync and stops with an error if the import fails.
-6. Loads the CloudVision check definition, its queries and webhook, and the generator triggers.
+6. Loads the CloudVision check definition, its queries and webhook, the generator triggers, and the portal's account group, role and permissions from `portal_permissions.yml`.
 7. Creates the branch `sandbox-generate-fabrics` and runs `generate-fabric` there for every loaded fabric. The generator triggers fire only on branches other than `main`, so the generator chain needs a branch.
 8. Waits up to 1,200 seconds for the generator chain to finish, then merges the branch into `main` and deletes it. It stops with an error if a task fails.
 9. Generates the `avd_eos_configuration` artifacts on `main` and stops with an error if any of them is not `Ready`.
 
 The task deletes a `sandbox-generate-fabrics` branch left by an earlier run before it creates a new one, so it can run twice.
 
-The task uses only `INFRAHUB_ADDRESS`, `INFRAHUB_API_TOKEN`, `INFRAHUB_REPO_URL`, `INFRAHUB_REPO_REF` and the optional `INFRAHUB_SEED_FABRICS`. It stops if `INFRAHUB_ADDRESS` or `INFRAHUB_API_TOKEN` is missing. It creates no accounts and changes no roles. All Infrahub requests go through the Infrahub Python SDK, which follows `INFRAHUB_RETRY_ON_FAILURE` and `INFRAHUB_RETRY_STATUS_CODES`.
+The task uses only `INFRAHUB_ADDRESS`, `INFRAHUB_API_TOKEN`, `INFRAHUB_REPO_URL`, `INFRAHUB_REPO_REF` and the optional `INFRAHUB_SEED_FABRICS`. It stops if `INFRAHUB_ADDRESS` or `INFRAHUB_API_TOKEN` is missing. It creates no accounts: it creates the `Backstage portal` account group and the `Backstage portal writer` role, but not the `backstage-portal` account or its token. All Infrahub requests go through the Infrahub Python SDK, which follows `INFRAHUB_RETRY_ON_FAILURE` and `INFRAHUB_RETRY_STATUS_CODES`.
 
 To load other fabrics, set `INFRAHUB_SEED_FABRICS` in `setup_env` to `all` or to a comma-separated list of fabric directories, such as `single-dc-l3ls,l2ls`. The task generates every fabric it loads, so each one adds to the setup time. The pipeline stops the setup task after 1,800 seconds. The walkthrough above uses `Fabric-L3LS` only.
 
@@ -72,23 +74,27 @@ The `Publish sandbox images` workflow publishes these images to OpsMill's Harbor
 
 - `registry.opsmill.io/opsmill/infrahub-enterprise-solution-arista-avd`: Infrahub Enterprise with the `solution_arista_avd` package, which the generators, transforms, and checks import. The sandbox runs the `infrahub-enterprise` driver, so set this image on its built-in `task-worker` component, with `{{ app.version }}` as the tag: `registry.opsmill.io/opsmill/infrahub-enterprise-solution-arista-avd:{{ app.version }}`. The tag then follows the sandbox's Infrahub version.
 - `registry.opsmill.io/opsmill/infrahub-solution-arista-avd`: the same on Infrahub Community, for deployments that run the `infrahub` driver.
-- `registry.opsmill.io/opsmill/infrahub-arista-avd/service-catalog`: the Service Catalog.
+- `registry.opsmill.io/opsmill/infrahub-arista-avd/portal`: the Backstage portal, tagged with the commit SHA and, for builds of `main`, `latest`. It replaces `registry.opsmill.io/opsmill/infrahub-arista-avd/service-catalog`.
 
 Each Infrahub image has one tag per Infrahub version, `<version>`, taken from the `INFRAHUB_BASE_VERSION` default in the `Dockerfile`. A tag exists only for a version this repository has been updated to, so update the repository to the sandbox's Infrahub version before the sandbox uses it.
 
-### Service Catalog application
+### Portal application
 
-Run the Service Catalog with the `generic-app` driver, with these environment variables:
+Run the portal image with the `generic-app` driver, with these environment variables:
 
 | Variable | Value |
 |---|---|
-| `STREAMLIT_SERVER_PORT` | `8080`, the port the `generic-app` driver serves |
+| `PORTAL_PORT` | `8080`, the port the `generic-app` driver serves |
+| `PORTAL_BASE_URL` | The public portal address |
 | `INFRAHUB_ADDRESS` | The Infrahub address reachable inside the cluster |
 | `INFRAHUB_UI_URL` | The public Infrahub address, used for links shown to visitors |
 | `DEFAULT_BRANCH` | `main` |
+| `PORTAL_INFRAHUB_TOKEN` | The API token of the `backstage-portal` account. How the sandbox passes it to the portal is not decided yet |
 
-Do not set `INFRAHUB_API_TOKEN` for the sandbox. Without it, the Service Catalog asks each visitor to sign in with their visitor account and makes their changes with that account's permissions. The sandbox definition then holds no secret for the catalog.
+The portal writes to Infrahub only with the `backstage-portal` account's token. Infrahub generates the token value, so it cannot be set in the sandbox definition in advance. On the local stack, `uv run invoke load` creates the account and writes the token to `.env` through `init-portal-account`. `sandbox-setup` does not create the account or its token. How the sandbox platform passes a token created during setup to the portal is not decided yet. Without a token, the portal pages work, but every request form fails with a message that the portal has no Infrahub token.
 
-The local Docker Compose stack sets `INFRAHUB_API_TOKEN`, so the catalog skips the sign-in form there.
+The portal's pages and form fields read Infrahub without a token, as anonymous requests. Whether the sandbox allows anonymous reads is also not known yet.
 
-The nightly reset restores Infrahub. The Service Catalog keeps no state of its own outside Infrahub.
+With the guest sign-in, anyone who can open the sandbox portal can start a request. The changes stay on branches other than `main`, because of the account's permissions, and the nightly reset removes them.
+
+The nightly reset restores Infrahub. The portal keeps no state of its own outside Infrahub.

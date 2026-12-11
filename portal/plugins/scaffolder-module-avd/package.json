@@ -1,0 +1,68 @@
+{
+  "name": "@internal/backstage-plugin-scaffolder-module-avd",
+  "version": "0.1.0",
+  "description": "Scaffolder form fields for the Arista AVD portal",
+  "license": "Apache-2.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.esm.js",
+    "types": "dist/index.d.ts"
+  },
+  "backstage": {
+    "role": "frontend-plugin-module",
+    "pluginId": "scaffolder"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean"
+  },
+  "dependencies": {
+    "@backstage/core-plugin-api": "^1.13.0",
+    "@backstage/frontend-plugin-api": "^1.0.0",
+    "@backstage/plugin-scaffolder-react": "^3.0.0",
+    "@internal/backstage-plugin-avd-common": "^0.1.0",
+    "@material-ui/core": "^4.12.4",
+    "@material-ui/lab": "4.0.0-alpha.61",
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "0.1.0"
+  },
+  "devDependencies": {
+    "@backstage/cli": "^0.36.8",
+    "@backstage/frontend-test-utils": "^1.0.0",
+    "@backstage/test-utils": "^1.8.0",
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^14.0.0",
+    "@testing-library/user-event": "^14.0.0",
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2",
+    "react-router-dom": "^6.30.2"
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2",
+    "react-router-dom": "^6.30.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./alpha": "./src/alpha.tsx",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "alpha": [
+        "src/alpha.tsx"
+      ],
+      "package.json": [
+        "package.json"
+      ]
+    }
+  }
+}

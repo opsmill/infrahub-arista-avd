@@ -1,0 +1,44 @@
+---
+# Settings for the portal image. Every value that differs between the local
+# Docker Compose stack and the public sandbox comes from an environment
+# variable; see specs/010-backstage-service-portal/contracts/portal-runtime.md.
+app:
+  baseUrl: ${PORTAL_BASE_URL}
+
+backend:
+  baseUrl: ${PORTAL_BASE_URL}
+  listen:
+    port: ${PORTAL_PORT}
+  cors:
+    origin: ${PORTAL_BASE_URL}
+  # The portal keeps nothing of its own: templates and the guest user are read
+  # from files at every start, and the requests' results live in Infrahub.
+  database:
+    client: better-sqlite3
+    connection: ':memory:'
+
+infrahub:
+  address: ${INFRAHUB_ADDRESS}
+  externalAddress: ${INFRAHUB_UI_URL}
+  token: ${PORTAL_INFRAHUB_TOKEN}
+  defaultBranch: ${DEFAULT_BRANCH}
+
+proxy:
+  endpoints:
+    '/infrahub/graphql':
+      target: ${INFRAHUB_ADDRESS}/graphql
+      allowedMethods: ['POST']
+      credentials: require
+
+catalog:
+  locations:
+    - type: file
+      target: ./catalog/org.yaml
+    - type: file
+      target: ./templates/create-tenant.yaml
+    - type: file
+      target: ./templates/add-network-segment.yaml
+    - type: file
+      target: ./templates/add-server.yaml
+    - type: file
+      target: ./templates/generate-fabric.yaml

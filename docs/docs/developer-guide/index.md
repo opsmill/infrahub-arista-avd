@@ -44,21 +44,23 @@ same Python interpreter and compatible dependencies. Installing PyAVD in a
 separate virtual environment does not make it available to those imports. Using
 different Python versions requires a separate process or service.
 
-The portal uses `python:3.14.7-slim` and starts Streamlit with `uv run --no-sync`.
+The portal is a Node.js application with its own image, built from `Dockerfile.portal` on
+`node:24-trixie-slim`. See [Portal](./portal.md) for its development and tests.
 Semaphore retains its separate Python and Ansible runtime.
 
 Build and check disposable candidate images without starting Compose:
 
 ```bash
 docker build -t avd-infrahub-candidate .
-docker build -f Dockerfile.catalog -t avd-portal-candidate .
+docker build -f Dockerfile.portal -t avd-portal-candidate .
 docker build -t avd-semaphore-candidate semaphore
 bash scripts/smoke_images.sh avd-infrahub-candidate avd-portal-candidate avd-semaphore-candidate
 ```
 
 The smoke script checks server, worker, and task-manager imports, inherited
-Infrahub/SDK versions, package consistency, portal health, and Semaphore AVD
-versions and playbook syntax. Its containers have no external network access;
+Infrahub/SDK versions, package consistency, portal health, the portal's guest
+sign-in, actions and template dry runs, and Semaphore AVD versions and playbook
+syntax. Its containers have no external network access;
 it does not run deployment playbooks or device tests. CI runs this check
 independently of the E2E job when images or dependencies change.
 
@@ -73,6 +75,7 @@ independently of the E2E job when images or dependencies change.
 - **[Generators](./generators.md)** — the generator framework, file structure, and per-generator behaviour.
 - **[Transforms](./transforms.md)** — Python and Jinja2 transforms, queries, and content types.
 - **[Checks](./checks.md)** — proposed-change validation checks, including CloudVision configuration validation.
+- **[Portal](./portal.md)** — the Backstage portal: its packages, templates, actions, local development and tests.
 
 ## AVD pipeline
 

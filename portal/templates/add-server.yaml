@@ -1,0 +1,132 @@
+---
+# Add Server (User Story 3): a server from a template, in a compute rack, on a
+# new branch; the portal waits for the cabling generator its creation
+# triggers, and opens a proposed change.
+# Contract: specs/010-backstage-service-portal/contracts/templates.md
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: add-server
+  title: Add Server
+  description: >-
+    Adds a server from a server template to a compute rack on a new branch,
+    waits for the server cabling generator, and opens a proposed change.
+  tags: [infrahub, compute]
+spec:
+  owner: group:default/network-team
+  type: service
+  parameters:
+    - title: Server
+      required: [name, rack, template, branch]
+      properties:
+        name:
+          title: Server name
+          type: string
+          ui:field: AvdUniqueName
+          ui:options:
+            kind: ComputePhysicalServer
+            what: Server
+        rack:
+          title: Rack
+          type: string
+          ui:field: AvdComputeRackPicker
+        template:
+          title: Server template
+          type: string
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: TemplateComputePhysicalServer
+            branch: main
+        branch:
+          title: Branch
+          description: Derived from the server name
+          type: string
+          ui:field: AvdBranchName
+          ui:options:
+            prefix: add-server-
+            sourceField: name
+        reuseBranch:
+          title: Reuse the branch if it exists
+          type: boolean
+          default: false
+
+  steps:
+    - id: check
+      name: Check the request
+      action: avd:preflight:check
+      input:
+        branch: ${{ parameters.branch }}
+        reuseBranch: ${{ parameters.reuseBranch }}
+        checks:
+          - kind: ComputePhysicalServer
+            filters:
+              name__value: ${{ parameters.name }}
+            label: server "${{ parameters.name }}"
+
+    - id: branch
+      name: Create the branch
+      action: infrahub:branch:create
+      input:
+        name: ${{ parameters.branch }}
+        description: >-
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal: add server ${{ parameters.name }}.
+        reuseExisting: ${{ parameters.reuseBranch }}
+
+    # Created, not upserted: the server cabling trigger fires only when a
+    # server is created, and a create refuses an existing name.
+    - id: server
+      name: Create the server
+      action: infrahub:graphql:execute
+      input:
+        branch: ${{ steps.branch.output.name }}
+        query: |
+          mutation ($data: ComputePhysicalServerCreateInput!) {
+            ComputePhysicalServerCreate(data: $data) { ok object { id } }
+          }
+        variables:
+          data:
+            name:
+              value: ${{ parameters.name }}
+            status:
+              value: provisioning
+            rack:
+              id: ${{ parameters.rack }}
+            object_template:
+              id: ${{ parameters.template }}
+            # The generator target group; by name, so no read is needed.
+            member_of_groups:
+              - hfid: [servers]
+
+    - id: gen-cabling
+      name: Wait for the server cabling generator
+      action: avd:generator:await-trigger
+      input:
+        branch: ${{ steps.branch.output.name }}
+        node: ${{ steps.server.output.data.ComputePhysicalServerCreate.object.id }}
+        generator: generate-server-cabling
+        appearTimeout: 120
+        continueOnFailure: true
+
+    - id: pc
+      name: Open the proposed change
+      action: avd:proposedchange:open
+      input:
+        sourceBranch: ${{ steps.branch.output.name }}
+        name: 'Add server: ${{ parameters.name }}'
+        description: >-
+          Add server ${{ parameters.name }}. Requested by
+          ${{ user.entity.spec.profile.displayName or user.ref }} through the
+          portal.
+
+  output:
+    links:
+      - title: View server
+        # yamllint disable-line rule:line-length
+        url: ${{ steps.pc.output.infrahubUrl }}/objects/ComputePhysicalServer/${{ steps.server.output.data.ComputePhysicalServerCreate.object.id }}?branch=${{ steps.branch.output.name }}
+      - title: View proposed change
+        url: ${{ steps.pc.output.url }}
+    text:
+      - title: Generators
+        content: |
+          - ${{ steps['gen-cabling'].output.summary }}

@@ -19,7 +19,7 @@ The failure modes below are the ones you'll hit most often. If your problem isn'
 
 - `http://localhost:8000` doesn't respond.
 - `uv run invoke load` fails with connection errors.
-- Service portal at `http://localhost:8501` loads but shows `Unable to fetch data from Infrahub`.
+- The portal at `http://localhost:7007` loads, but its pages show messages such as `Could not read the fabrics from Infrahub`, or its forms show errors that start with `Cannot reach Infrahub`.
 
 ### Diagnose
 
@@ -187,33 +187,83 @@ Two other markers point elsewhere:
 See [CloudVision Validation](./cloudvision.md) for the full behaviour and
 [Checks](./developer-guide/checks.md) for how to run the check directly.
 
-## Service portal is down but Infrahub is up
+## Portal is down but Infrahub is up
 
 ### Symptoms
 
 - `http://localhost:8000` works.
-- `http://localhost:8501` returns connection refused or a blank page.
+- `http://localhost:7007` returns connection refused or a blank page.
+- `docker compose ps` does not list the `portal` service as `healthy`.
+
+### Diagnose
+
+The `portal` service starts only after `infrahub-server` is healthy. Its health check requests the
+portal's readiness endpoint, which you can also request yourself:
+
+```bash
+curl -i http://localhost:7007/.backstage/health/v1/readiness
+docker compose -f docker-compose.yml -f docker-compose.override.yml logs --tail 100 portal
+```
+
+A ready portal answers with HTTP 200.
 
 ### Fix
 
-Restart the service portal container:
+Restart the portal container:
 
 ```bash
-uv run invoke restart --component=service-catalog
+uv run invoke restart --component=portal
 ```
 
-The compose service is named `service-catalog`; `--component` takes a compose service name, which
-you can list with:
+`--component` takes a Compose service name. List the service names with:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.override.yml config --services
 ```
 
-If the portal is unavailable and you need to complete a workflow, you can do most operations directly in the Infrahub UI:
+If the portal is unavailable and you need to complete a request, make the change in the Infrahub UI.
+Each how-to guide has a section that lists the steps:
 
-- **Add Network Segment** — create `IpamVLAN`, `IpamVRF`, and `EvpnSvi` objects manually in the UI on a branch, then run the hostvars and structured-config generators.
-- **Create Tenant** — create an `EvpnTenant` object in the UI.
-- **Add Server** — create a `ComputePhysicalServer` linked to a compute rack, then re-run the generator chain.
+- [Add a network segment](./how-to/add-network-segment.md#if-the-portal-is-unavailable)
+- [Add a server](./how-to/add-server.md#if-the-portal-is-unavailable)
+- [Create a tenant](./how-to/create-tenant.md#if-the-portal-is-unavailable)
+- [Regenerate a fabric](./how-to/regenerate-fabric.md#if-the-portal-is-unavailable)
+
+## Portal pages fail with HTTP 401
+
+### Symptoms
+
+- The portal's pages show errors, and the browser's developer tools list HTTP 401 responses from `/api/catalog`, `/api/permission` or `/api/proxy`.
+- The response body reads `Missing credentials`.
+
+### Cause
+
+A browser that earlier used Backstage's standard guest sign-in page can hold the `enableLegacyGuestToken` setting. That page offers a "legacy guest token" when a sign-in fails once, for example while the portal restarts, and the legacy identity sends no credentials. The portal now signs visitors in through its backend only and removes that setting when a page loads.
+
+### Fix
+
+Reload the portal. If the errors stay, remove `enableLegacyGuestToken` from the site's local storage in the browser's developer tools, or open the portal in a private window.
+
+## Portal request fails
+
+### Symptoms
+
+A run of a portal form stops with an error, or its result lists a generator that failed, did not
+start or did not finish.
+
+### Diagnose and fix
+
+Open the failed step's log on the run page in the portal. It shows the error that Infrahub returned.
+
+| What you see | Cause | Fix |
+|---|---|---|
+| ``The portal has no Infrahub token. Run `uv run invoke load` in the repository, which creates the backstage-portal account and its token.`` | `PORTAL_INFRAHUB_TOKEN` is empty, or the `portal` container started before the token was written to `.env` | Run `uv run invoke load`. If the rest of `load` has already run, `uv run invoke init-portal-account` is enough. Both recreate the `portal` container so that it reads the token |
+| `Could not check whether branch "<branch>" exists.` after `uv run invoke destroy` | `.env` still holds the token of the removed Infrahub instance, and `init-portal-account` keeps a token that is already set | Remove the value of `PORTAL_INFRAHUB_TOKEN` from `.env`, then run `uv run invoke init-portal-account` |
+| `Cannot create the request: ...` | A check before the first write found a conflict: the branch exists, a name or VLAN ID is already used on the default branch, or the gateway is not valid. Nothing was written | Change the values the message lists, or tick **Reuse the branch if it exists** to write to the existing branch |
+| `generate-server-cabling did not start within 120 seconds; its result is unknown.` | No server cabling generator run started for the new server on the branch. The trigger that starts it is loaded from `triggers.yml` | Check **Actions → Tasks** in Infrahub and that the `task-worker` service is healthy. Run `uv run invoke load` if the triggers are missing. The portal still opened the proposed change, so the reviewer can view the missing cabling |
+| `Infrahub did not answer POST /graphql/main within 60s` in the **Create the branch** step | Infrahub creates branches through its task workers, and none is running | Check that the `task-worker` service is running. Infrahub may still create the branch once a worker starts: delete it, or tick **Reuse the branch if it exists** and run the form again |
+| `<generator> did not finish within 900 seconds; its result is unknown.` | The generator task is still running, or no task worker is running it | Follow the task link in the message. The portal still opened the proposed change |
+| `<generator> failed (<state>).` | The generator task failed | Follow the task link in the message and read the task log. The portal still opened the proposed change |
 
 ## Generators take longer than expected
 

@@ -15,10 +15,10 @@
 # Products, projects, and tools
 Ansible
 Arista
+Backstage
 Infrahub
 Makefile
 Pydantic
-Streamlit
 containerlab
 infrahubctl
 mypy

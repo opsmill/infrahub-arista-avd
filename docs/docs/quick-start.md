@@ -40,8 +40,12 @@ sets mode `0600`, and does not print credential values. The `.env.example` file 
 fields empty and lists every required variable.
 
 Docker Compose reads `.env` automatically. Values exported in the shell take precedence. The single
-`INFRAHUB_API_TOKEN` value is passed to Infrahub as the initial administrator token and to the service
-portal, task worker, and Semaphore for API authentication.
+`INFRAHUB_API_TOKEN` value is passed to Infrahub as the initial administrator token and to the task
+worker and Semaphore for API authentication.
+
+`init-secrets` also generates `PORTAL_INFRAHUB_PASSWORD`, the password of `backstage-portal`, the
+Infrahub account the portal writes with. The portal does not use the administrator token. Its own token,
+`PORTAL_INFRAHUB_TOKEN`, is written to `.env` by `uv run invoke load` in step 5.
 
 Re-run `uv run invoke init-secrets` after deleting a value to generate only that missing assignment.
 
@@ -75,7 +79,7 @@ This brings up, in the background:
 | Service | URL | Purpose |
 |---------|-----|---------|
 | Infrahub UI | `http://localhost:8000` | Main web interface |
-| Service Portal | `http://localhost:8501` | Streamlit self-service portal |
+| Portal | `http://localhost:7007` | Backstage portal: request forms for day-2 changes, and fabric pages |
 | Semaphore | `http://localhost:3000` | Ansible deployment and ANTA validation runner |
 | Neo4j Browser | `http://localhost:7474` | Graph database browser |
 | Prefect | `http://localhost:4200` | Task-manager UI — where generator, transform, and check runs show up |
@@ -110,6 +114,23 @@ This runs, in order:
 5. Register this repository with Infrahub and wait for it to reach `in-sync`.
 6. Load the check queries from `repository_checks.yml`, which depend on the repository being synced.
 7. Load event triggers and rules from `triggers.yml`.
+8. Load the portal's Infrahub group, role and permissions from `portal_permissions.yml`, on the default
+   branch.
+9. Create the portal's Infrahub account, `backstage-portal`, and its API token, through
+   `uv run invoke init-portal-account`. The task writes `PORTAL_INFRAHUB_TOKEN` to `.env` when it is
+   empty, without displaying it, and recreates the `portal` container so that the portal reads the
+   token.
+
+The `backstage-portal` account can view all data. It can create tenants, VLANs, VRFs, SVIs and
+physical servers, and open proposed changes, only on branches other than the default branch. It cannot
+change the default branch or merge a proposed change.
+
+Until `load` has created the token, the portal pages work, but every request form fails with this
+message:
+
+```text
+The portal has no Infrahub token. Run `uv run invoke load` in the repository, which creates the backstage-portal account and its token.
+```
 
 ### Choose the seed fabrics
 
@@ -183,6 +204,12 @@ Open the Infrahub UI at **`http://localhost:8000`** and log in. You should see:
 
 If you don't see these, re-run `uv run invoke load` or see [Common Issues](./troubleshooting.md).
 
+Then open the portal at **`http://localhost:7007`**. The portal signs you in as a guest: you do not
+enter Infrahub credentials. The home page shows the fabrics, the open proposed changes, the EVPN
+tenants, the VRFs and the device counts by role, for the branch chosen in the sidebar. The request
+forms are under `http://localhost:7007/create`, and the how-to guides describe them, starting with
+[Add a network segment](./how-to/add-network-segment.md).
+
 ## Next: provision a fabric
 
 The stack is up but no devices exist yet — fabrics, pods, and racks are defined but leaves, spines, and super-spines need to be generated. Follow [Provision Your First Fabric](./provision-first-fabric.md) next.
@@ -198,6 +225,8 @@ The stack is up but no devices exist yet — fabrics, pods, and racks are define
 | `uv run invoke restart` | Restart all services |
 | `uv run invoke restart --component=infrahub-server` | Restart a specific service |
 | `uv run invoke load` | Re-run bootstrap with the selected fabrics |
+| `uv run invoke init-portal-account` | Create the portal's Infrahub account and its token when they are missing; `load` runs it |
+| `uv run invoke restart --component=portal` | Restart the portal |
 | `uv run invoke load-objects --fabrics=l2ls --branch=seed-review` | Load Common and selected seeds on a branch |
 | `uv run invoke load-schema` | Reload schemas only |
 | `uv run invoke load-menu` | Reload UI menus only |

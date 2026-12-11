@@ -108,3 +108,12 @@ cython_debug/
 # Project specific
 tests/
 *.save.yml
+
+# Backstage portal: dependencies and build output are produced inside the
+# image build (Dockerfile.portal), never copied from the host.
+portal/node_modules/
+portal/**/node_modules/
+portal/**/dist/
+portal/**/dist-types/
+portal/.yarn/cache/
+portal/.yarn/install-state.gz

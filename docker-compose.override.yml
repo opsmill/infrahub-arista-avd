@@ -40,10 +40,15 @@ services:
       - ./:/upstream
       - ./src:/opt/local/src
 
-  service-catalog:
+  # The Backstage portal (specs/010-backstage-service-portal). Writes to
+  # Infrahub with the backstage-portal account's token, which
+  # `uv run invoke load` creates; until then the pages work and every request
+  # template refuses to run.
+  portal:
     build:
       context: .
-      dockerfile: Dockerfile.catalog
+      dockerfile: Dockerfile.portal
+    image: opsmill/infrahub-arista-avd-portal:local
     restart: unless-stopped
     depends_on:
       infrahub-server:
@@ -51,16 +56,24 @@ services:
     environment:
       INFRAHUB_ADDRESS: http://infrahub-server:8000
       INFRAHUB_UI_URL: ${INFRAHUB_UI_URL:-http://localhost:8000}
-      INFRAHUB_API_TOKEN: ${INFRAHUB_API_TOKEN:?Run uv run invoke init-secrets}
+      PORTAL_INFRAHUB_TOKEN: ${PORTAL_INFRAHUB_TOKEN:-not-configured}
       DEFAULT_BRANCH: ${INFRAHUB_INITIAL_DEFAULT_BRANCH:-main}
+      PORTAL_BASE_URL: ${PORTAL_BASE_URL:-http://localhost:7007}
+      PORTAL_PORT: "7007"
     ports:
-      - "${STREAMLIT_PORT:-8501}:8501"
+      - "${PORTAL_PORT:-7007}:7007"
     healthcheck:
-      test: python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')" || exit 1
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:7007/.backstage/health/v1/readiness')
+          .then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 90s
+      retries: 6
+      start_period: 60s
 
   semaphore:
     image: infrahub-semaphore
