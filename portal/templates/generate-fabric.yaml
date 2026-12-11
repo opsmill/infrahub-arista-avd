@@ -1,0 +1,95 @@
+---
+# Generate Fabric (User Story 5): runs the fabric generator on a new branch
+# and opens a proposed change. The fabric view's "Generate" button opens this
+# template with the fabric and a suggested branch name filled in.
+# Contract: specs/010-backstage-service-portal/contracts/templates.md
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: generate-fabric
+  title: Generate Fabric
+  description: >-
+    Runs the fabric generator for one fabric on a new branch and opens a
+    proposed change. Triggers then run the pod, rack, hostvars and structured
+    configuration generators.
+  tags: [infrahub, fabric]
+spec:
+  owner: group:default/network-team
+  type: service
+  parameters:
+    - title: Fabric
+      required: [fabric, branch]
+      properties:
+        fabric:
+          title: Fabric
+          type: string
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: NetworkFabric
+            branch: main
+        branch:
+          title: Branch
+          description: For example generate-fabric-l3ls-20261210-1405
+          type: string
+          ui:field: AvdBranchName
+        reuseBranch:
+          title: Reuse the branch if it exists
+          type: boolean
+          default: false
+
+  steps:
+    - id: names
+      name: Read the fabric name
+      action: avd:nodes:labels
+      input:
+        kind: NetworkFabric
+        nodes: ${{ parameters.fabric }}
+
+    - id: check
+      name: Check the request
+      action: avd:preflight:check
+      input:
+        branch: ${{ parameters.branch }}
+        reuseBranch: ${{ parameters.reuseBranch }}
+
+    - id: branch
+      name: Create the branch
+      action: infrahub:branch:create
+      input:
+        name: ${{ parameters.branch }}
+        description: >-
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal: generate fabric ${{ steps.names.output.labels }}.
+        reuseExisting: ${{ parameters.reuseBranch }}
+
+    - id: gen-fabric
+      name: Run the fabric generator
+      action: avd:generator:run
+      input:
+        branch: ${{ steps.branch.output.name }}
+        generator: generate-fabric
+        nodes:
+          - ${{ parameters.fabric }}
+        continueOnFailure: true
+
+    - id: pc
+      name: Open the proposed change
+      action: avd:proposedchange:open
+      input:
+        sourceBranch: ${{ steps.branch.output.name }}
+        name: 'Generate fabric: ${{ steps.names.output.labels }}'
+        description: >-
+          Regenerate fabric ${{ steps.names.output.labels }}. Requested by
+          ${{ user.entity.spec.profile.displayName or user.ref }} through the
+          portal.
+
+  output:
+    links:
+      - title: View proposed change
+        url: ${{ steps.pc.output.url }}
+    text:
+      - title: Generators
+        content: |
+          - ${{ steps['gen-fabric'].output.summary }}
+          - Triggers now run the pod, rack, hostvars and structured configuration generators.
+          - Follow them in Infrahub under Actions, Tasks.

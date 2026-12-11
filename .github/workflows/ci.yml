@@ -36,6 +36,7 @@ jobs:
       yaml: ${{ steps.changes.outputs.yaml_all }}
       markdown: ${{ steps.changes.outputs.markdown_all }}
       images: ${{ steps.changes.outputs.images_all }}
+      portal: ${{ steps.changes.outputs.portal_all }}
     steps:
       - uses: actions/checkout@v7
 
@@ -58,10 +59,10 @@ jobs:
         run: |
           # No --build-arg: the Dockerfile ARG default is the version smoke_images.sh compares against.
           docker build -t avd-infrahub-smoke .
-          docker build -f Dockerfile.catalog -t avd-catalog-smoke .
+          docker build -f Dockerfile.portal -t avd-portal-smoke .
           docker build -t avd-semaphore-smoke semaphore
       - name: Check isolated images
-        run: bash scripts/smoke_images.sh avd-infrahub-smoke avd-catalog-smoke avd-semaphore-smoke
+        run: bash scripts/smoke_images.sh avd-infrahub-smoke avd-portal-smoke avd-semaphore-smoke
       # The public sandbox runs Infrahub Enterprise, so its task-worker image is built on that base too.
       - name: Build and check the Enterprise Infrahub image
         run: |
@@ -71,6 +72,42 @@ jobs:
             --build-arg INFRAHUB_BASE_IMAGE=registry.opsmill.io/opsmill/infrahub-enterprise \
             --build-arg INFRAHUB_IMAGE_USER=infrahub .
           bash scripts/smoke_infrahub_image.sh avd-infrahub-enterprise-smoke "$base_image" infrahub
+
+  portal:
+    name: Portal type check, lint and tests
+    if: needs.files-changed.outputs.portal == 'true'
+    needs: ["files-changed"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: portal
+    env:
+      YARN_ENABLE_TELEMETRY: "0"
+      BACKSTAGE_CLI_TELEMETRY_DISABLE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: "portal/.node-version"
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Type check
+        run: yarn tsc
+
+      - name: Lint
+        run: yarn backstage-cli repo lint
+
+      - name: Test
+        run: yarn backstage-cli repo test
+        env:
+          CI: "true"
 
   lint:
     name: Lint (ruff, yamllint, mypy)

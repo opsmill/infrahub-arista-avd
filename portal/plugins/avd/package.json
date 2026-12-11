@@ -1,0 +1,70 @@
+{
+  "name": "@internal/backstage-plugin-avd",
+  "version": "0.1.0",
+  "description": "Arista AVD portal pages: home page widgets, fabric view and branch selector",
+  "license": "Apache-2.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.esm.js",
+    "types": "dist/index.d.ts"
+  },
+  "backstage": {
+    "role": "frontend-plugin",
+    "pluginId": "avd"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean"
+  },
+  "dependencies": {
+    "@backstage/core-components": "^0.18.16",
+    "@backstage/core-plugin-api": "^1.13.0",
+    "@backstage/frontend-plugin-api": "^1.0.0",
+    "@backstage/plugin-home-react": "^0.1.44",
+    "@internal/backstage-plugin-avd-common": "^0.1.0",
+    "@material-ui/core": "^4.12.4",
+    "@material-ui/icons": "^4.9.1",
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "0.1.0",
+    "@xyflow/react": "^12.11.6"
+  },
+  "devDependencies": {
+    "@backstage/cli": "^0.36.8",
+    "@backstage/frontend-test-utils": "^1.0.0",
+    "@backstage/test-utils": "^1.8.0",
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^14.0.0",
+    "@testing-library/user-event": "^14.0.0",
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2",
+    "react-router-dom": "^6.30.2"
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2",
+    "react-router-dom": "^6.30.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./alpha": "./src/alpha.tsx",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "alpha": [
+        "src/alpha.tsx"
+      ],
+      "package.json": [
+        "package.json"
+      ]
+    }
+  }
+}

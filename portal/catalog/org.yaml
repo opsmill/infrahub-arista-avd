@@ -1,0 +1,21 @@
+---
+# The portal signs everyone in as this guest user. Templates name it in the
+# branch and proposed change descriptions; Infrahub records the portal's
+# service account as the author.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: guest
+spec:
+  profile:
+    displayName: Guest
+  memberOf: [network-team]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: network-team
+  description: Owns the Arista AVD request templates
+spec:
+  type: team
+  children: []

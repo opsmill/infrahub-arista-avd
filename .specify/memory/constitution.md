@@ -1,6 +1,42 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 1.2.1 -> 1.3.0 (minor: the Backstage service portal replaces the
+  Streamlit portal, adding a TypeScript application with its own package
+  manager, type-safety rule and quality gates)
+
+Modified principles:
+  - III. Type Safety: adds TypeScript strict mode and typed GraphQL responses
+    for the portal.
+  - IV. Test-Required Quality: the merge gate adds tsc, backstage-cli repo lint
+    and backstage-cli repo test for portal/.
+
+Added sections: None
+
+Removed sections:
+  - Technology Stack & Constraints: "Service portal dependencies" (the Streamlit
+    catalog dependency group).
+
+Supporting sections updated:
+  - Technology Stack & Constraints: streamlit-flow-component leaves the core
+    dependencies; the portal stack (Node 24, Backstage, exact-pinned
+    @opsmill/backstage-plugin-* packages) is recorded; the package manager rule
+    allows Yarn 4 for portal/ with one lockfile per JavaScript project; portal
+    JavaScript dependencies are an exception to the pyproject.toml rule; the
+    Infrahub image target is corrected to 1.12.5.
+
+Templates and command files requiring updates:
+  - .specify/templates/plan-template.md: ✅ reviewed; no update required.
+  - .specify/templates/spec-template.md: ✅ reviewed; no update required.
+  - .specify/templates/tasks-template.md: ✅ reviewed; no update required.
+  - AGENTS.md: ✅ updated with the portal layout and commands
+    (specs/010-backstage-service-portal, task T085).
+
+Follow-up TODOs: None
+
+Previous report (1.2.0 -> 1.2.1: align the active InfraHub runtime and
+integration-test dependency target with InfraHub 1.10.10)
+
 Version change: 1.2.0 -> 1.2.1 (patch: align the active InfraHub runtime and
   integration-test dependency target with InfraHub 1.10.10)
 
@@ -153,6 +189,9 @@ access to GraphQL responses is prohibited in production code.
   values.
 - Generated protocol code MUST NOT be hand-edited to satisfy static analysis;
   regenerate it from schemas instead.
+- The TypeScript code under `portal/` MUST compile with `strict` enabled. Every
+  GraphQL response the portal reads MUST have a typed interface, and code that
+  handles Infrahub data MUST NOT use `any`.
 
 **Rationale**: The Infrahub SDK returns deeply nested data structures. Typed
 models surface field and shape errors before runtime, reducing generator and
@@ -179,6 +218,8 @@ before code is merged.
   allowed.
 - All linters (`ruff`, `mypy`, `yamllint`, `rumdl`, Vale) MUST pass before merge.
   The `uv run invoke lint` command validates the standard lint suite.
+- For `portal/`, `yarn tsc`, `yarn backstage-cli repo lint` and
+  `yarn backstage-cli repo test` MUST pass before merge.
 - Ruff complexity limit is C901 max-complexity=17. Functions exceeding this
   limit MUST be split into smaller methods.
 - Schema YAML files and generated protocol code MUST NOT be hand-included in
@@ -217,9 +258,8 @@ breaks discovery and makes cross-references expensive to maintain.
   3.11–3.13 are not supported by the solution.
 - **Platform**: Infrahub with Neo4j, PostgreSQL, Redis, and RabbitMQ.
 - **Infrahub image**: Build and local-stack workflows target
-  `INFRAHUB_BASE_VERSION=1.11.5` unless a feature explicitly plans an upgrade.
-- **Core dependencies**: `pyavd>=6.4.0,<6.5.0`, `httpx>=0.28.1`, and
-  `streamlit-flow-component>=1.6.1`.
+  `INFRAHUB_BASE_VERSION=1.12.5` unless a feature explicitly plans an upgrade.
+- **Core dependencies**: `pyavd>=6.4.0,<6.5.0` and `httpx>=0.28.1`.
 - **Development dependencies**: `infrahub-sdk` with the `all` extra at
   version >=1.19.0,
   `infrahub-testcontainers>=1.11.5,<2`, `invoke>=2.2.0`, `pytest>=8.4.1`,
@@ -232,14 +272,17 @@ breaks discovery and makes cross-references expensive to maintain.
   requirements MUST be compatible with the base image. Image smoke checks MUST
   verify runtime imports, inherited package versions, and dependency consistency.
   The lock MUST respect Infrahub's Pydantic, Uvicorn, and multipart constraints.
-  The portal uses Python 3.14.7 and starts without dependency synchronization.
   Semaphore keeps its own Python runtime and `ansible-core==2.19.13`, with
   PyAVD and the `arista.avd` collection at 6.4.0.
-- **Service portal dependencies**: the `catalog` dependency group owns Streamlit,
-  pandas, python-dotenv, and the catalog SDK constraint.
-- **Package manager**: `uv` with `hatchling` build backend for Python, and
-  `pnpm` for the documentation site under `docs/`. npm and yarn MUST NOT be
-  used, and only one JavaScript lockfile may exist.
+- **Service portal**: a Backstage application under `portal/`, on Node 24 or
+  later. Backstage and the `@opsmill/backstage-plugin-*` packages MUST be pinned
+  to exact versions. The portal image runs the Backstage backend, which also
+  serves the frontend.
+- **Package manager**: `uv` with `hatchling` build backend for Python, `pnpm`
+  for the documentation site under `docs/`, and Yarn 4 through Corepack for
+  `portal/`, because Backstage supports only Yarn. npm MUST NOT be used. Each
+  JavaScript project MUST have exactly one lockfile: `docs/pnpm-lock.yaml` and
+  `portal/yarn.lock`.
 - **Linting**: ruff with ALL selected rules and project ignores, mypy with typed
   function enforcement, yamllint, rumdl for authored Markdown, and Vale for
   documentation prose.
@@ -251,7 +294,10 @@ breaks discovery and makes cross-references expensive to maintain.
 - **Testing**: pytest with pytest-asyncio and the repository's configured test
   markers.
 - Code MUST NOT introduce dependencies outside `pyproject.toml` and `uv.lock`
-  without explicit rationale and validation.
+  without explicit rationale and validation. The portal's JavaScript
+  dependencies are the stated exception: they are declared in
+  `portal/package.json` and its workspace packages, and locked in
+  `portal/yarn.lock`.
 - The uv override dependencies for `ariadne-codegen` and `click` MUST be
   preserved unless the Infrahub SDK constraint that requires them is removed.
 
@@ -327,4 +373,4 @@ architectural decisions are made.
   uncommitted. When guidance conflicts, the stricter project safety rule wins
   unless an explicit maintainer decision supersedes it.
 
-**Version**: 1.2.1 | **Ratified**: 2026-02-10 | **Last Amended**: 2026-09-14
+**Version**: 1.3.0 | **Ratified**: 2026-02-10 | **Last Amended**: 2026-12-10

@@ -10,7 +10,7 @@ This reference design is built on Infrahub. If you come from an AVD-and-files ba
 
 ## Branch
 
-A named, isolated line of change over the whole data model — like a Git branch, but for the graph. Every change set in this reference design happens on a branch: the generator chain and the service portal both create and operate on branches, so parallel work does not interfere. See [Infrahub branches](https://docs.infrahub.app/branches/overview).
+A named, isolated line of change over the whole data model — like a Git branch, but for the graph. Every change set in this reference design happens on a branch: the generator chain operates on branches, and the portal creates a branch for each request, so parallel work does not interfere. See [Infrahub branches](https://docs.infrahub.app/branches/overview).
 
 ## Proposed change
 

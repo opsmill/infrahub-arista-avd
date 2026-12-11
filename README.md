@@ -13,7 +13,7 @@ Designed for network automation teams running AVD with static variable files who
 - **Generate a complete fabric from a design** — define topology parameters and addressing pools; generators create all super-spines, spines, and leaves, allocate loopback, interconnect, and management addresses, BGP ASNs, and node IDs, and cable devices together automatically.
 - **Render EOS device configurations and documentation** — PyAVD runs inside Infrahub workers and produces EOS CLI configurations, per-device and fabric-level Markdown documentation, and a cabling plan CSV as downloadable artifacts.
 - **Make incremental day-two changes** — edit the design and regenerate; checksum-based idempotency applies changes only to affected objects; branch-aware pools prevent collisions across parallel work.
-- **Give other teams access to network data** — the fabric is queryable through the Infrahub Web UI, GraphQL API, and MCP interface; the Streamlit service portal provides guided workflows for stakeholders without API or CLI access.
+- **Give other teams access to network data** — the fabric is queryable through the Infrahub Web UI, GraphQL API, and MCP interface; the Backstage portal provides request forms for people without API or CLI access.
 - **Track and review every change** — all changes run through Infrahub branches and proposed changes, with a full diff before any change reaches a device.
 
 ## How It Works
@@ -39,14 +39,15 @@ uv sync --all-packages
 export INFRAHUB_BASE_VERSION=1.12.5
 uv run invoke build
 
-# Start all services: Infrahub, Neo4j, PostgreSQL, Redis, RabbitMQ, service portal, Semaphore
+# Start all services: Infrahub, Neo4j, PostgreSQL, Redis, RabbitMQ, the portal, Semaphore
 uv run invoke start
 
-# Load schemas, UI menu, seed data, register the repository, and load event triggers
+# Load schemas, UI menu, seed data, register the repository, load event triggers,
+# and create the portal's Infrahub account and token (init-portal-account)
 uv run invoke load
 ```
 
-Open the Infrahub UI at `http://localhost:8000` and the service portal at `http://localhost:8501`.
+Open the Infrahub UI at `http://localhost:8000` and the portal at `http://localhost:7007`. The portal signs you in as a guest; it writes to Infrahub with its own account, `backstage-portal`, which `uv run invoke load` creates. To create the account and its token when they are missing, without the rest of `load`, run `uv run invoke init-portal-account`.
 
 Set `INFRAHUB_SEED_FABRICS` in `.env` or the shell to select examples, such as
 `l3ls-multi-domain` or `l2ls,campus`. The default `all` loads seven fabrics; `none` loads Common only.
@@ -86,12 +87,12 @@ After `invoke load` completes and you run the generator chain on a fabric:
   - ANTA test catalogs and on-demand post-deployment validation through Semaphore
   - Computed interface descriptions
 - **Seed data** — manufacturers, device types, addressing and number pools (loopback, interconnect, management, ASN, node ID), device profiles and templates, seven independently selectable fabrics with pods and racks, and seed VLANs.
-- **Service portal** — Streamlit application with guided day-2 workflows:
-  - Add network segment (VRF, VLAN, SVI)
-  - Provision server into a rack
+- **Portal** — Backstage application with request forms for day-2 changes. Each request is checked before anything is written, runs on its own branch, reports the generator results, and opens a proposed change:
+  - Add network segment (VLAN, and optionally VRF and SVI)
+  - Add server to a compute rack
   - Create EVPN tenant
-  - Fabric Design visualization (topology, cabling, settings, EVPN)
-- **Stack** — Docker Compose extending Infrahub 1.11.7 with PyAVD. Includes Infrahub UI, service portal, Semaphore (bundled Ansible runner for deployment and ANTA validation), and Neo4j.
+  - Fabric pages (design, cabling, settings, EVPN tenants) with a Generate button that regenerates the fabric
+- **Stack** — Docker Compose extending Infrahub 1.11.7 with PyAVD. Includes Infrahub UI, the portal, Semaphore (bundled Ansible runner for deployment and ANTA validation), and Neo4j.
 
 | File | What it does |
 |------|-------------|
@@ -101,10 +102,25 @@ After `invoke load` completes and you run the generator chain on a fabric:
 | `transforms/` | Python and Jinja2 transforms (EOS config, docs, cabling plan, ANTA catalog, interface descriptions) |
 | `objects/` | Seed YAML: shared data in `common/`, then one directory per fabric |
 | `triggers.yml` | Event trigger rules wiring schema changes to generator runs |
-| `service_catalog/` | Streamlit service portal |
+| `portal/` | Backstage portal: request templates, form fields, actions and fabric pages |
+| `portal_permissions.yml` | Infrahub role and permissions of the portal's `backstage-portal` account |
+| `Dockerfile.portal` | Portal image |
 | `docker-compose.yml` | Stack definition; docker-compose.override.yml adds the portal and Semaphore |
 | `Dockerfile` | Custom Infrahub image with PyAVD |
 | `tasks.py` | Invoke task definitions (build, start, stop, load, lint, test) |
+
+To type-check, lint and test the portal, with Node 24 and Yarn 4 through Corepack:
+
+```bash
+cd portal
+corepack enable
+yarn install --immutable
+yarn tsc
+yarn backstage-cli repo lint
+yarn backstage-cli repo test
+```
+
+See [Portal](docs/docs/developer-guide/portal.md) for the portal's layout and local development.
 
 > **Note:** Brownfield import (modeling an existing fabric and importing configurations via Infrahub Sync) is available in a guided engagement today — it is not yet a self-serve path.
 

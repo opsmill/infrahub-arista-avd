@@ -1,0 +1,277 @@
+---
+# Add Network Segment (User Story 2): a VLAN, and a VRF and an SVI when a VRF
+# name is given, on a new branch; the AVD generators run on it, and a
+# proposed change for review.
+# Contract: specs/010-backstage-service-portal/contracts/templates.md
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: add-network-segment
+  title: Add Network Segment
+  description: >-
+    Adds a VLAN, and optionally a VRF and an SVI, on a new branch, runs the
+    AVD hostvars and structured configuration generators, and opens a
+    proposed change.
+  tags: [infrahub, evpn]
+spec:
+  owner: group:default/network-team
+  type: service
+  parameters:
+    - title: Segment
+      required: [name, tenant, vlanId, gateway, l2domain, fabric, branch]
+      # VRF VNI depends on the VRF name; without an order the form shows it last.
+      ui:order:
+        - name
+        - tenant
+        - l2domain
+        - vlanId
+        - gateway
+        - vrfName
+        - vrfVni
+        - fabric
+        - branch
+        - reuseBranch
+      properties:
+        name:
+          title: Segment name
+          description: The VLAN name, and the SVI name when a VRF is given
+          type: string
+          ui:field: AvdUniqueName
+          ui:options:
+            kind: IpamVLAN
+            what: VLAN
+        tenant:
+          title: Tenant
+          type: string
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: EvpnTenant
+            branch: main
+        l2domain:
+          title: L2 domain
+          type: string
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: IpamL2Domain
+            branch: main
+        vlanId:
+          title: VLAN ID
+          type: integer
+          minimum: 1
+          maximum: 4094
+          default: 100
+          ui:field: AvdUniqueName
+          ui:options:
+            kind: IpamVLAN
+            attribute: vlan_id
+            what: VLAN ID
+            scopeField: l2domain
+            scopeFilter: l2domain__ids
+            scopeLabel: L2 domain
+        gateway:
+          title: Gateway IP (CIDR)
+          type: string
+          ui:field: AvdCidr
+        vrfName:
+          title: VRF name
+          description: Leave empty to create the VLAN only; the SVI then needs a VRF assigned later
+          type: string
+          ui:field: AvdUniqueName
+          ui:options:
+            kind: IpamVRF
+            what: VRF
+        fabric:
+          title: Target fabric
+          type: string
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: NetworkFabric
+            branch: main
+        branch:
+          title: Branch
+          description: Derived from the segment name
+          type: string
+          ui:field: AvdBranchName
+          ui:options:
+            prefix: add-segment-
+            sourceField: name
+        reuseBranch:
+          title: Reuse the branch if it exists
+          type: boolean
+          default: false
+      dependencies:
+        vrfName:
+          properties:
+            vrfVni:
+              title: VRF VNI
+              type: integer
+              minimum: 1
+              maximum: 16777215
+              default: 100
+          required: [vrfVni]
+
+  steps:
+    - id: tenant-name
+      name: Read the tenant name
+      action: avd:nodes:labels
+      input:
+        kind: EvpnTenant
+        nodes: ${{ parameters.tenant }}
+
+    - id: fabric-name
+      name: Read the fabric name
+      action: avd:nodes:labels
+      input:
+        kind: NetworkFabric
+        nodes: ${{ parameters.fabric }}
+
+    - id: check
+      name: Check the request
+      action: avd:preflight:check
+      input:
+        branch: ${{ parameters.branch }}
+        reuseBranch: ${{ parameters.reuseBranch }}
+        cidr:
+          - ${{ parameters.gateway }}
+        checks:
+          - kind: IpamVLAN
+            filters:
+              name__value: ${{ parameters.name }}
+            label: VLAN "${{ parameters.name }}"
+          - kind: IpamVLAN
+            filters:
+              vlan_id__value: ${{ parameters.vlanId }}
+              l2domain__ids:
+                - ${{ parameters.l2domain }}
+            label: VLAN ID ${{ parameters.vlanId }} in the chosen L2 domain
+
+    - id: check-vrf
+      name: Check the VRF
+      if: ${{ parameters.vrfName }}
+      action: avd:preflight:check
+      input:
+        branch: ${{ parameters.branch }}
+        reuseBranch: true
+        checks:
+          - kind: IpamVRF
+            filters:
+              name__value: ${{ parameters.vrfName }}
+            label: VRF "${{ parameters.vrfName }}"
+
+    - id: branch
+      name: Create the branch
+      action: infrahub:branch:create
+      input:
+        name: ${{ parameters.branch }}
+        description: >-
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal: add network segment ${{ parameters.name }}.
+        reuseExisting: ${{ parameters.reuseBranch }}
+
+    - id: vlan
+      name: Create the VLAN
+      action: infrahub:graphql:execute
+      input:
+        branch: ${{ steps.branch.output.name }}
+        query: |
+          mutation ($data: IpamVLANCreateInput!) {
+            IpamVLANCreate(data: $data) { ok object { id } }
+          }
+        variables:
+          data:
+            name:
+              value: ${{ parameters.name }}
+            vlan_id:
+              value: ${{ parameters.vlanId }}
+            status:
+              value: active
+            l2domain:
+              id: ${{ parameters.l2domain }}
+
+    - id: vrf
+      name: Create the VRF
+      if: ${{ parameters.vrfName }}
+      action: infrahub:graphql:execute
+      input:
+        branch: ${{ steps.branch.output.name }}
+        query: |
+          mutation ($data: IpamVRFCreateInput!) {
+            IpamVRFCreate(data: $data) { ok object { id } }
+          }
+        variables:
+          data:
+            name:
+              value: ${{ parameters.vrfName }}
+            vrf_vni:
+              value: ${{ parameters.vrfVni }}
+            namespace:
+              hfid: [default]
+            tenant:
+              id: ${{ parameters.tenant }}
+
+    - id: svi
+      name: Create the SVI
+      if: ${{ parameters.vrfName }}
+      action: infrahub:graphql:execute
+      input:
+        branch: ${{ steps.branch.output.name }}
+        query: |
+          mutation ($data: EvpnSviCreateInput!) {
+            EvpnSviCreate(data: $data) { ok object { id } }
+          }
+        variables:
+          data:
+            name:
+              value: ${{ parameters.name }}
+            svi_id:
+              value: ${{ parameters.vlanId }}
+            ip_address_virtual:
+              value: ${{ parameters.gateway }}
+            enabled:
+              value: true
+            vrf:
+              id: ${{ steps.vrf.output.data.IpamVRFCreate.object.id }}
+            vlan:
+              id: ${{ steps.vlan.output.data.IpamVLANCreate.object.id }}
+
+    - id: gen-hostvar
+      name: Run the hostvars generator
+      action: avd:generator:run
+      input:
+        branch: ${{ steps.branch.output.name }}
+        generator: generate-avd-device-hostvar
+        continueOnFailure: true
+
+    - id: gen-structured
+      name: Run the structured configuration generator
+      action: avd:generator:run
+      input:
+        branch: ${{ steps.branch.output.name }}
+        generator: generate-avd-device-structured-config
+        continueOnFailure: true
+
+    - id: pc
+      name: Open the proposed change
+      action: avd:proposedchange:open
+      input:
+        sourceBranch: ${{ steps.branch.output.name }}
+        name: 'Add network segment: ${{ parameters.name }}'
+        description: >-
+          Add network segment ${{ parameters.name }} (VLAN ${{ parameters.vlanId }},
+          gateway ${{ parameters.gateway }}) for tenant
+          ${{ steps['tenant-name'].output.labels }} on fabric
+          ${{ steps['fabric-name'].output.labels }}.
+          ${{ 'VRF ' + parameters.vrfName + ', with an SVI.' if parameters.vrfName else 'No VRF: the SVI needs one later.' }}
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal.
+
+  output:
+    links:
+      - title: View proposed change
+        url: ${{ steps.pc.output.url }}
+    text:
+      - title: Result
+        content: |
+          - ${{ 'A VRF and an SVI were created.' if parameters.vrfName else 'No VRF was created: assign the SVI a VRF later.' }}
+          - ${{ steps['gen-hostvar'].output.summary }}
+          - ${{ steps['gen-structured'].output.summary }}
