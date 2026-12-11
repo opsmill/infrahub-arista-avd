@@ -1,0 +1,144 @@
+---
+# Create Tenant (User Story 1): an EVPN tenant on a new branch, the AVD
+# generators run on it, and a proposed change for review.
+# Contract: specs/010-backstage-service-portal/contracts/templates.md
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: create-tenant
+  title: Create Tenant
+  description: >-
+    Creates an EVPN tenant on a new branch, runs the AVD hostvars and
+    structured configuration generators, and opens a proposed change.
+  tags: [infrahub, evpn]
+spec:
+  owner: group:default/network-team
+  type: service
+  parameters:
+    - title: Tenant
+      # fabrics is checked by the names step (atLeast: 1): the multi-select
+      # picker marks its text input required, which the browser then blocks.
+      required: [name, macVrfVniBase, branch]
+      properties:
+        name:
+          title: Tenant name
+          type: string
+          ui:field: AvdUniqueName
+          ui:options:
+            kind: EvpnTenant
+            what: Tenant
+        macVrfVniBase:
+          title: MAC VRF VNI base
+          description: VLAN VNI = base + VLAN ID
+          type: integer
+          minimum: 1
+          maximum: 16777000
+          default: 20000
+        fabrics:
+          title: Target fabrics
+          description: At least one
+          type: array
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: NetworkFabric
+            branch: main
+        branch:
+          title: Branch
+          description: Derived from the tenant name
+          type: string
+          ui:field: AvdBranchName
+          ui:options:
+            prefix: add-tenant-
+            sourceField: name
+        reuseBranch:
+          title: Reuse the branch if it exists
+          type: boolean
+          default: false
+
+  steps:
+    - id: names
+      name: Read the fabric names
+      action: avd:nodes:labels
+      input:
+        kind: NetworkFabric
+        nodes: ${{ parameters.fabrics }}
+        # minItems on the form field would pad the list with an empty entry.
+        atLeast: 1
+        what: fabric
+
+    - id: check
+      name: Check the request
+      action: avd:preflight:check
+      input:
+        branch: ${{ parameters.branch }}
+        reuseBranch: ${{ parameters.reuseBranch }}
+        checks:
+          - kind: EvpnTenant
+            filters:
+              name__value: ${{ parameters.name }}
+            label: tenant "${{ parameters.name }}"
+
+    - id: branch
+      name: Create the branch
+      action: infrahub:branch:create
+      input:
+        name: ${{ parameters.branch }}
+        description: >-
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal: add tenant ${{ parameters.name }}.
+        reuseExisting: ${{ parameters.reuseBranch }}
+
+    - id: tenant
+      name: Create the tenant
+      action: infrahub:graphql:execute
+      input:
+        branch: ${{ steps.branch.output.name }}
+        query: |
+          mutation ($data: EvpnTenantCreateInput!) {
+            EvpnTenantCreate(data: $data) { ok object { id } }
+          }
+        variables:
+          data:
+            name:
+              value: ${{ parameters.name }}
+            mac_vrf_vni_base:
+              value: ${{ parameters.macVrfVniBase }}
+            fabrics: ${{ parameters.fabrics }}
+
+    - id: gen-hostvar
+      name: Run the hostvars generator
+      action: avd:generator:run
+      input:
+        branch: ${{ steps.branch.output.name }}
+        generator: generate-avd-device-hostvar
+        continueOnFailure: true
+
+    - id: gen-structured
+      name: Run the structured configuration generator
+      action: avd:generator:run
+      input:
+        branch: ${{ steps.branch.output.name }}
+        generator: generate-avd-device-structured-config
+        continueOnFailure: true
+
+    - id: pc
+      name: Open the proposed change
+      action: avd:proposedchange:open
+      input:
+        sourceBranch: ${{ steps.branch.output.name }}
+        name: 'Add tenant: ${{ parameters.name }}'
+        description: >-
+          Add EVPN tenant ${{ parameters.name }} with MAC VRF VNI base
+          ${{ parameters.macVrfVniBase }} to ${{ steps.names.output.labels }}.
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal.
+
+  output:
+    links:
+      - title: View proposed change
+        url: ${{ steps.pc.output.url }}
+    text:
+      - title: Generators
+        content: |
+          - ${{ steps['gen-hostvar'].output.summary }}
+          - ${{ steps['gen-structured'].output.summary }}

@@ -104,11 +104,14 @@ def test_load_reuses_seed_loader(objects: Path, monkeypatch: pytest.MonkeyPatch)
     ctx = MagicMock(spec=Context)
     for name in ("init_semaphore", "load_schema", "load_menu", "sleep", "wait_for_repository_sync"):
         monkeypatch.setattr(tasks, name, MagicMock())
+    portal_account = MagicMock()
+    monkeypatch.setattr(tasks, "init_portal_account", portal_account)
     loader = MagicMock()
     monkeypatch.setattr(tasks, "_load_seed_selection", loader)
     monkeypatch.setenv("INFRAHUB_SEED_FABRICS", "l2ls")
     tasks.load.body(ctx)
     loader.assert_called_once_with(ctx, select_seed_data(objects, "l2ls"))
+    portal_account.assert_called_once_with(ctx)
 
 
 @pytest.mark.parametrize("task", [tasks.load, tasks.load_objects])

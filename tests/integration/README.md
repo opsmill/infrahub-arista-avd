@@ -81,6 +81,19 @@ uv run --no-sync pytest \
   --basetemp=/tmp/infrahub-it-l2ls-new --junitxml=/tmp/infrahub-it-l2ls-junit.xml
 ```
 
+### Backstage portal workflows
+
+`test_portal_workflows.py` drives the portal's request templates through the scaffolder API, as a guest,
+and checks the branches, nodes, proposed changes and generator results in Infrahub. It does not start a
+testcontainer stack: it needs the local Compose stack with the design loaded (`uv run invoke start` and
+`uv run invoke load`), and it is skipped unless `PORTAL_URL` is set:
+
+```bash
+PORTAL_URL=http://localhost:7007 uv run pytest tests/integration/test_portal_workflows.py -m portal
+```
+
+Every branch and proposed change a test creates is deleted afterwards.
+
 ## Coverage and evidence
 
 The seed matrix loads the schema once, forks an empty branch for every selection,

@@ -1,60 +1,84 @@
 ---
 title: Add a server
-description: Provision a physical server into a compute rack and trigger the AVD cascade.
+description: Add a physical server to a compute rack on a branch using the Add Server form in the portal, and wait for its cabling.
 audience: user
 sidebar_position: 2
 ---
 
 # Add a server
 
-Provisions a new physical server into a compute rack. The workflow runs on a branch, cables the server to the adjacent leaf switches, cascades through the AVD pipeline to update affected device configs, and opens a proposed change.
+Use the **Add Server** form in the portal to add a physical server to a compute rack. The portal creates the server from a server template on a new branch. Creating the server starts the server cabling generator, which cables the server to the leaf switches in its rack. The portal waits for that generator, then opens a proposed change for review.
 
 Prerequisites:
 
-- A running stack with seed data loaded ([Quick Start](../quick-start.md)).
+- A running stack with seed data loaded, including `uv run invoke load` ([Quick Start](../quick-start.md)). `load` also loads the generator triggers that start the server cabling generator.
 - A provisioned fabric with at least one **compute** rack ([Provision Your First Fabric](../provision-first-fabric.md)).
-- At least one `TemplateComputePhysicalServer` template defined (seeded with the project).
+- At least one `TemplateComputePhysicalServer` server template. The seed data includes server templates.
 
-## Open the service portal
+## Open the form
 
-Navigate to **`http://localhost:8501`** on a local stack. In the [public sandbox](../public-sandbox.md), open the [Service Catalog](https://portal-demo-arista-avd.opsmill.app) instead. From the sidebar, open **Add Server**.
+On a local stack, open the portal at `http://localhost:7007`. The portal signs you in as a guest, so you do not enter Infrahub credentials. In the [public sandbox](../public-sandbox.md), open the [portal](https://portal-demo-arista-avd.opsmill.app) instead.
 
-## Fill the form
+Open the template list at `/create`, for example `http://localhost:7007/create`, and choose **Add Server**.
 
-| Field | Description |
-|-------|-------------|
-| **Server Name** | Hostname for the new server, for example, `compute-pod-a2-3-1`. |
-| **Rack** | Dropdown of compute racks only (racks with `rack_type = "compute"`). Shown as `<rack-name> (<pod-name>)`. |
-| **Server Template** | Dropdown of available `TemplateComputePhysicalServer` templates. Determines the server's interface count, role, and other defaults. |
+## Fill in the form
 
-The branch used for the change is shown in the sidebar under **Select Branch**. By default it's `main`; use the **Create branch** link in the sidebar to create and select a new branch first if you want the change isolated.
+| Field | What to enter | Checked in the form |
+|---|---|---|
+| **Server name** | The server's host name, for example `compute-pod-a2-3-1`. Required. | No `ComputePhysicalServer` with this name exists on the default branch. |
+| **Rack** | A compute rack, shown as `<rack> (<pod>)`. Only racks with `rack_type` set to `compute` are listed. Required. | Chosen from the racks on the default branch. If there is none, the field shows `No compute rack exists. Generate a fabric with compute racks first.` |
+| **Server template** | A `TemplateComputePhysicalServer`. The template sets the server's role and interfaces. Required. | Chosen from the templates on `main`. |
+| **Branch** | Filled in from the server name as `add-server-<server name>`, and read-only. | The name is a valid branch name, and the branch does not exist unless you tick **Reuse the branch if it exists**. |
+| **Reuse the branch if it exists** | Off by default. | Not applicable. |
 
-## Submit
+The branch name is the server name in lower case, with every run of other characters than letters, digits and `-` replaced by one `-`.
 
-Click **Add Server**. The portal performs:
+The form shows an error under a field when a check fails, and does not let you continue until you fix it. If Infrahub cannot be reached, the error starts with `Cannot reach Infrahub`.
 
-1. **Create branch** named `add-server-<server-name>` (if you weren't already on a non-default branch).
-2. **Create the server** (`ComputePhysicalServer`) in the chosen rack, using the template's interface layout and marking status `provisioning`.
-3. **Create the server as a member of the `servers` group** — this triggers the server-cabling generator and the AVD cascade.
-4. **Wait ~60 seconds** for the generator chain to run: server cabling, hostvar regeneration, and structured config updates for the affected leaf switches.
-5. **Create a proposed change** summarising the new server.
+### Reuse the branch if it exists
 
-You'll see two buttons:
+By default, the portal refuses a branch name that already exists. Tick **Reuse the branch if it exists** to write to the existing branch instead of creating one. The check on the server name still reads the default branch, not the reused branch.
 
-- **View Server** — opens the new `ComputePhysicalServer` object in Infrahub.
-- **View Proposed Change** — opens the proposed change.
+## Run the request
+
+On the review step, check the values and select **Create**. The portal shows each step of the run and its log.
+
+1. **Check the request**: the portal repeats the checks before it writes anything. It checks the branch name and whether the branch exists, and the server name. If a check fails, the run stops with one message that lists every conflict, for example `Cannot create the request: server "compute-pod-a2-3-1" already exists.` Nothing is written to Infrahub.
+2. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: add server compute-pod-a2-3-1.`
+3. **Create the server**: a `ComputePhysicalServer` created from the template, in the chosen rack, with status `provisioning`, and as a member of the `servers` group.
+4. **Wait for the server cabling generator**: creating the server starts `generate-server-cabling` on the branch through a trigger. The portal waits up to 120 seconds for this run to start, then up to 900 seconds for it to finish.
+5. **Open the proposed change**: from the branch to the default branch, named `Add server: <server name>`. The description names the server and the portal user.
+
+If a step fails after the branch exists, the run stops at that step and its message names what failed. The branch and the server stay in Infrahub, which does not roll them back. Inspect the branch in Infrahub, and delete it before you run the form again with the same server name.
+
+## Read the result
+
+When the run finishes, the portal shows two links and a **Generators** line:
+
+- **View server** opens the new server on the branch in Infrahub.
+- **View proposed change** opens the proposed change in Infrahub.
+- The **Generators** line gives the real result of `generate-server-cabling`:
+  - `generate-server-cabling finished successfully.`
+  - `generate-server-cabling failed (<state>). See <link>.`, where the link opens the generator task in Infrahub.
+  - `generate-server-cabling did not finish within 900 seconds; its result is unknown. See <link>.`
+
+A failed or unfinished cabling generator does not stop the run. The portal still opens the proposed change, so the reviewer can view what failed.
+
+If no cabling generator run starts within 120 seconds, the result line reads `generate-server-cabling did not start within 120 seconds; its result is unknown.`, and the portal still opens the proposed change. Check that the generator triggers are loaded (`uv run invoke load` loads `triggers.yml`), and check **Actions → Tasks** in Infrahub. See [Common Issues](../troubleshooting.md#portal-request-fails).
+
+The portal waits for the cabling generator only. The hostvars and structured configuration generators that start after it can still be running when the proposed change opens. Follow them in Infrahub under **Actions → Tasks**.
 
 ## Review and merge
 
 In the proposed change:
 
-1. **Data tab** — confirm the new server exists with its interfaces and cabling.
-2. **Artifacts tab** — the leaves this server cables into should have updated EOS configurations reflecting the new access/trunk ports.
+1. Open the **Data** tab and check that the new server exists with its interfaces and cabling. Infrahub shows `backstage-portal`, the portal's Infrahub account, as the author of the changes.
+2. Open the **Artifacts** tab and check that the leaves the server is cabled to have updated EOS configurations with the new server ports.
 3. Approve and **Merge**.
 
 ## Automated cabling flow
 
-The server-cabling generator runs when a server is added to the `servers` group. The portal commits the new `ComputePhysicalServer` and its `servers` group membership in the same upsert, so the generator sees the target as a group member as soon as it runs.
+A trigger starts the server cabling generator when a `ComputePhysicalServer` is created on a branch other than the default branch. The generator targets the `servers` group. The portal creates the server and its `servers` group membership in the same `ComputePhysicalServerCreate` mutation, so the server is a member of the group when the generator runs.
 
 For a newly added server, the generator:
 
@@ -72,16 +96,15 @@ For a newly added server, the generator:
 
 The resulting hostvars include `port_channel.channel_id` for switch-side server LAGs, so PyAVD receives the explicit Port-Channel ID from Infrahub. For bonded servers, VLAN mode and VLAN lists are derived from the logical Bond or Port-Channel VLAN relationships, not from member Ethernet ports.
 
-## If the wait times out
+## If the portal is unavailable
 
-The portal waits a fixed 60 seconds for the generator chain to finish. On a busy machine the chain can take longer. If the proposed change shows no updated device configs:
+In the Infrahub UI:
 
-1. Open the proposed change's branch in the Infrahub UI.
-2. Navigate to **Actions → Tasks** and check the status of the hostvar and structured-config generator runs.
-3. If they haven't started, trigger **`generate-avd-device-hostvar`** on the affected leaves manually, then **`generate-avd-device-structured-config`** on the fabric.
-
-See [Common Issues](../troubleshooting.md) for more.
+1. Create a branch.
+2. Create a `ComputePhysicalServer` from a server template, in a compute rack, as a member of the `servers` group. The trigger starts `generate-server-cabling` on the branch.
+3. Follow the generator runs in **Actions → Tasks**.
+4. Create a proposed change from the branch.
 
 ## Source
 
-Service-portal implementation: [`service_catalog/pages/2_Add_Server.py`](https://github.com/opsmill/infrahub-arista-avd/blob/main/service_catalog/pages/2_Add_Server.py).
+Form and steps: [`portal/templates/add-server.yaml`](https://github.com/opsmill/infrahub-arista-avd/blob/main/portal/templates/add-server.yaml).

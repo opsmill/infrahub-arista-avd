@@ -20,21 +20,32 @@ python_all:
 
 images: &images
   - 'Dockerfile'
-  - 'Dockerfile.catalog'
+  - 'Dockerfile.portal'
   - 'semaphore/Dockerfile'
   - 'pyproject.toml'
   - 'uv.lock'
   - '.python-version'
   - 'src/**/*.py'
   - 'ansible/**/*'
-  - 'service_catalog/**/*'
+  - 'portal/**/*'
   - 'scripts/smoke_images.sh'
+  - 'scripts/smoke_portal.cjs'
   - 'scripts/smoke_infrahub_image.sh'
   - '.github/workflows/ci.yml'
   - '.github/file-filters.yml'
 
 images_all:
   - *images
+
+# The Backstage portal (Yarn workspace) and its image.
+portal: &portal
+  - 'portal/**/*'
+  - 'Dockerfile.portal'
+  - '.github/workflows/ci.yml'
+  - '.github/file-filters.yml'
+
+portal_all:
+  - *portal
 
 # Workflow files are excluded: they are linted by their own review, and
 # including them would run the YAML job on every CI change.

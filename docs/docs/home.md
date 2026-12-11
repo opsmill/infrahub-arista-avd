@@ -37,14 +37,14 @@ flowchart LR
 
 ## Try it in a sandbox
 
-Try this reference design in the [Arista AVD sandbox](https://docs.infrahub.app/sandboxes/demo-arista-avd), an Infrahub instance that you open in your browser, with its data and automation already loaded. Run the fabric generator on a branch to create a fabric's super-spines, spines and leaves, then create a proposed change to review the EOS configurations and documentation that Infrahub renders for every device. [Public sandbox](./public-sandbox.md) walks through these steps and the Service Catalog workflows. Find the logins on the [sandbox page](https://docs.infrahub.app/sandboxes/demo-arista-avd).
+Try this reference design in the [Arista AVD sandbox](https://docs.infrahub.app/sandboxes/demo-arista-avd), an Infrahub instance that you open in your browser, with its data and automation already loaded. Run the fabric generator on a branch to create a fabric's super-spines, spines and leaves, then create a proposed change to review the EOS configurations and documentation that Infrahub renders for every device. [Public sandbox](./public-sandbox.md) walks through these steps and the portal workflows. Find the logins on the [sandbox page](https://docs.infrahub.app/sandboxes/demo-arista-avd).
 
 ## What it's for
 
 - **Generate a complete fabric from a design** — define topology parameters and addressing pools; generators create all super-spines, spines, and leaves, allocate loopback, interconnect, and management addresses, BGP ASNs, and node IDs, and cable devices together automatically.
 - **Render EOS device configurations and documentation** — PyAVD runs inside Infrahub workers and produces EOS CLI configurations, per-device and fabric-level Markdown documentation, and a cabling plan CSV as downloadable artifacts.
 - **Make incremental day-two changes** — edit the design and regenerate; checksum-based idempotency applies changes only to affected objects; branch-aware pools prevent collisions across parallel work.
-- **Give other teams access to network data** — the fabric is queryable through the Infrahub Web UI, GraphQL API, and MCP interface; the Streamlit service portal provides guided workflows for stakeholders without API or CLI access.
+- **Give other teams access to network data** — the fabric is queryable through the Infrahub Web UI, GraphQL API, and MCP interface; the Backstage portal provides request forms for people without API or CLI access.
 - **Track and review every change** — all changes run through Infrahub branches and proposed changes, with a full diff before any change reaches a device.
 
 ## How to use it
@@ -57,12 +57,13 @@ Try this reference design in the [Arista AVD sandbox](https://docs.infrahub.app/
 - Run the AVD generators to produce per-device host_vars and structured configuration.
 - Render EOS artifacts through the transforms, or open a proposed change — the CI pipeline renders them for every device at once.
 
-### Operate day-two through the service portal
+### Operate day-two through the portal
 
-- Add a network segment — create a VRF, VLAN, and SVI on a target fabric.
-- Provision a server into a compute rack.
-- Create an EVPN tenant with a VNI base allocation across one or more fabrics.
-- Each operation creates a branch and opens a proposed change for review before anything reaches production.
+- Add a network segment — create a VLAN, and optionally a VRF and an SVI, for a target fabric.
+- Add a server to a compute rack.
+- Create an EVPN tenant with a VNI base for one or more fabrics.
+- Regenerate a fabric from its page in the portal.
+- Each request is checked before anything is written, creates a branch, runs the generators and reports their result, and opens a proposed change for review before anything reaches production.
 
 ### Query and access through the API and MCP
 
@@ -95,19 +96,20 @@ Try this reference design in the [Arista AVD sandbox](https://docs.infrahub.app/
   - ANTA test catalogs, which the **Validate with ANTA** Semaphore task runs after deployment
   - Computed interface descriptions
 - **Seed data** — a ready-to-run starting point. `invoke load` populates Infrahub immediately with manufacturers, device types, device profiles and templates, addressing and number pools, and seven independently selectable fabrics with pods, racks, and seed VLANs. Set `INFRAHUB_SEED_FABRICS` to choose examples; the default is `all`. See [seed selection](./quick-start.md#choose-the-seed-fabrics).
-- **Service portal** — a Streamlit application for self-service day-2 operations. Every operation creates a branch and opens a proposed change for review.
-  - Add a network segment (VRF, VLAN, SVI)
-  - Provision a server into a rack
+- **Portal** — a Backstage application for day-2 requests. Every request creates a branch, writes with the portal's own Infrahub account, and opens a proposed change for review.
+  - Add a network segment (VLAN, and optionally VRF and SVI)
+  - Add a server to a compute rack
   - Create an EVPN tenant
-  - Fabric Design visualization (topology, cabling, settings, EVPN tenants)
-- **Stack** — Docker Compose bundling everything needed to run locally: Infrahub with PyAVD, the service portal, a bundled Ansible runner for device deployment, and Neo4j.
+  - Fabric pages (design, cabling, settings, EVPN tenants) with a **Generate** button
+  - Home page with fabrics, open proposed changes, tenants, VRFs and device counts
+- **Stack** — Docker Compose bundling everything needed to run locally: Infrahub with PyAVD, the portal, a bundled Ansible runner for device deployment, and Neo4j.
 
 ## Best practices
 
-- **Work on branches.** Create a named branch for each change set. The generator chain and service portal both operate on branches; proposed changes give you a diff before anything merges.
+- **Work on branches.** Create a named branch for each change set. The generator chain and the portal both operate on branches; proposed changes give you a diff before anything merges.
 - **Run `invoke load` in order.** The load sequence is ordered: schemas, then menu, then seed data, then repository registration, then triggers. Running steps out of order or skipping `uv sync` first is the most common cause of load failures.
 - **Re-run generators idempotently.** All generators use checksum-based change detection — re-running after a partial failure is safe and applies only what changed.
-- **Use the service portal for repeatable day-two operations.** The portal wraps generator calls and branch creation into guided workflows with validation. For one-off changes, the Infrahub UI and GraphQL API work directly; use the portal for provisioning workflows run by team members without API or CLI access.
+- **Use the portal for repeatable day-two operations.** The portal's forms check each request, create the branch, run the generators and open the proposed change. For one-off changes, the Infrahub UI and GraphQL API work directly; use the portal for provisioning workflows run by team members without API or CLI access.
 - **Scope to supported capabilities.** This reference design covers a defined set of AVD capabilities — uncommon or highly custom options may not be modeled. Review the [Supported Capabilities](./supported-capabilities.md) page before planning a deployment.
 
 ## Get started

@@ -103,7 +103,7 @@ Services use the same object types where applicable: `Ipam.VLAN`, `Evpn.Tenant`,
 
 | Capability | Notes |
 |------------|-------|
-| Self-service portal (Streamlit) for guided provisioning | Alongside the Infrahub Web UI, GraphQL API, and MCP. |
+| Backstage portal for day-2 requests: create a tenant, add a network segment, add a server, regenerate a fabric | Alongside the Infrahub Web UI, GraphQL API, and MCP. Each request runs on its own branch and opens a proposed change. |
 | Branches, proposed changes, approvals, full lineage | Standard Infrahub change management. |
 | Brownfield import | Modeling an existing fabric and importing configs through Infrahub Sync is available as a guided engagement. |
 

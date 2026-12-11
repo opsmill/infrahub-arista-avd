@@ -1,0 +1,40 @@
+{
+  "name": "@internal/backstage-plugin-scaffolder-backend-module-avd",
+  "version": "0.1.0",
+  "description": "Scaffolder actions for the Arista AVD portal: pre-write checks, generator runs and proposed changes",
+  "license": "Apache-2.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.cjs.js",
+    "types": "dist/index.d.ts"
+  },
+  "backstage": {
+    "role": "backend-plugin-module",
+    "pluginId": "scaffolder"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean"
+  },
+  "dependencies": {
+    "@backstage/backend-plugin-api": "^1.12.0",
+    "@backstage/plugin-scaffolder-node": "^1.0.0",
+    "@internal/backstage-plugin-avd-common": "^0.1.0",
+    "@opsmill/backstage-plugin-infrahub-common": "0.1.0",
+    "@opsmill/backstage-plugin-infrahub-node": "0.1.0"
+  },
+  "devDependencies": {
+    "@backstage/backend-test-utils": "^1.12.0",
+    "@backstage/cli": "^0.36.8",
+    "@backstage/plugin-scaffolder-node-test-utils": "^0.3.17"
+  },
+  "files": [
+    "dist"
+  ]
+}

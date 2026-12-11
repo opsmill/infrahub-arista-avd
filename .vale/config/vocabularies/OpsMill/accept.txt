@@ -15,13 +15,15 @@
 # Products, projects, and tools
 Ansible
 Arista
+Backstage
+Corepack
 Infrahub
 Makefile
 Pydantic
-Streamlit
 containerlab
 infrahubctl
 mypy
+npm
 netplan
 pyavd
 uv
@@ -72,9 +74,13 @@ idempotency
 idempotently
 upsert
 upserted
+upserts
+scaffolder
 
 # General technical usage
 booleans
+boolean
+namespace
 rebase
 worktree
 checksumming

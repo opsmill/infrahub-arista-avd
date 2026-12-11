@@ -18,6 +18,7 @@ SECRET_NAMES = {
     "INFRAHUB_API_TOKEN",
     "INFRAHUB_SECURITY_SECRET_KEY",
     "SEMAPHORE_ADMIN_PASSWORD",
+    "PORTAL_INFRAHUB_PASSWORD",
 }
 
 
@@ -31,7 +32,7 @@ def test_initialize_secrets_generates_strong_values_with_secure_permissions(tmp_
     assert set(values) == SECRET_NAMES
     assert all(
         values[name] is not None and len(values[name] or "") >= 40
-        for name in ("INFRAHUB_INITIAL_ADMIN_PASSWORD", "SEMAPHORE_ADMIN_PASSWORD")
+        for name in ("INFRAHUB_INITIAL_ADMIN_PASSWORD", "SEMAPHORE_ADMIN_PASSWORD", "PORTAL_INFRAHUB_PASSWORD")
     )
     assert UUID(values["INFRAHUB_API_TOKEN"] or "").version == 4
     assert UUID(values["INFRAHUB_SECURITY_SECRET_KEY"] or "").version == 4
@@ -136,7 +137,8 @@ def test_stop_checks_semaphore_storage_before_removing_containers(monkeypatch: p
 def test_compose_credentials_are_required_environment_variables() -> None:
     expected_counts = {
         "INFRAHUB_INITIAL_ADMIN_PASSWORD": 1,
-        "INFRAHUB_API_TOKEN": 3,
+        # Infrahub and Semaphore; the Backstage portal writes with its own account's token.
+        "INFRAHUB_API_TOKEN": 2,
         "INFRAHUB_SECURITY_SECRET_KEY": 3,
         "SEMAPHORE_ADMIN_PASSWORD": 1,
     }
@@ -202,11 +204,12 @@ def test_inventory_uses_environment_token_and_example_has_no_secret_values() -> 
     }
     assert set(example_assignments) == SECRET_NAMES | {
         "INFRAHUB_SEED_FABRICS",
+        "PORTAL_INFRAHUB_TOKEN",
         "CLOUDVISION_SERVERS",
         "CLOUDVISION_TOKEN",
         "CLOUDVISION_VERIFY_CERTS",
     }
-    assert not any(example_assignments[name] for name in SECRET_NAMES | {"CLOUDVISION_TOKEN"})
+    assert not any(example_assignments[name] for name in SECRET_NAMES | {"CLOUDVISION_TOKEN", "PORTAL_INFRAHUB_TOKEN"})
     assert example_assignments["CLOUDVISION_SERVERS"] == "www.cv-prod-euwest-2.arista.io"
     assert example_assignments["CLOUDVISION_VERIFY_CERTS"] == "true"
     assert example_assignments["INFRAHUB_SEED_FABRICS"] == "all"

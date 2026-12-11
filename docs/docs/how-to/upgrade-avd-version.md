@@ -8,7 +8,7 @@ audience: user
 
 PyAVD (Arista's Python engine) is what renders your device configurations. When a new PyAVD release is available, you move to it and **validate the result on a branch** before anything reaches production. Because both Infrahub and AVD evolve, you confirm compatibility on both sides rather than upgrading in place.
 
-The branch-first upgrade flow is a maintainer/operator task — you rebuild the custom image, so it goes beyond the service portal.
+The branch-first upgrade flow is a maintainer/operator task — you rebuild the custom image, so you cannot do it from the portal.
 
 ## Before you start
 
@@ -29,7 +29,7 @@ The branch-first upgrade flow is a maintainer/operator task — you rebuild the 
    uv lock
    uv sync --all-packages --frozen
    docker build -t avd-infrahub-candidate .
-   docker build -f Dockerfile.catalog -t avd-portal-candidate .
+   docker build -f Dockerfile.portal -t avd-portal-candidate .
    docker build -t avd-semaphore-candidate semaphore
    bash scripts/smoke_images.sh avd-infrahub-candidate avd-portal-candidate avd-semaphore-candidate
    ```
