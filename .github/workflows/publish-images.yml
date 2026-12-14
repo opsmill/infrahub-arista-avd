@@ -11,6 +11,8 @@ name: Publish sandbox images
 #   Enterprise. The public sandbox runs the infrahub-enterprise driver, so its
 #   `task-worker` component uses this image, with `{{ app.version }}` as the tag
 #   so that it follows the sandbox's Infrahub version.
+# - opsmill/infrahub-arista-avd/service-catalog: the Streamlit service portal, run
+#   as a generic-app.
 # - opsmill/infrahub-arista-avd/portal: the Backstage service portal, run as a
 #   generic-app.
 #
@@ -29,11 +31,13 @@ on:
     tags: ["v*"]
     paths:
       - Dockerfile
+      - Dockerfile.catalog
       - Dockerfile.portal
       - pyproject.toml
       - uv.lock
       - README.md
       - src/**
+      - service_catalog/**
       - portal/**
       - .github/workflows/publish-images.yml
   schedule:
@@ -67,6 +71,10 @@ jobs:
             base_image: registry.opsmill.io/opsmill/infrahub-enterprise
             user: infrahub
             versioned: true
+          - name: service-catalog
+            dockerfile: Dockerfile.catalog
+            image: opsmill/infrahub-arista-avd/service-catalog
+            versioned: false
           - name: portal
             dockerfile: Dockerfile.portal
             image: opsmill/infrahub-arista-avd/portal

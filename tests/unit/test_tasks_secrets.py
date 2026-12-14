@@ -137,8 +137,9 @@ def test_stop_checks_semaphore_storage_before_removing_containers(monkeypatch: p
 def test_compose_credentials_are_required_environment_variables() -> None:
     expected_counts = {
         "INFRAHUB_INITIAL_ADMIN_PASSWORD": 1,
-        # Infrahub and Semaphore; the Backstage portal writes with its own account's token.
-        "INFRAHUB_API_TOKEN": 2,
+        # Infrahub, Semaphore and the Streamlit service catalog; the Backstage
+        # portal writes with its own account's token.
+        "INFRAHUB_API_TOKEN": 3,
         "INFRAHUB_SECURITY_SECRET_KEY": 3,
         "SEMAPHORE_ADMIN_PASSWORD": 1,
     }

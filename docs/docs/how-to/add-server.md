@@ -1,13 +1,15 @@
 ---
 title: Add a server
-description: Add a physical server to a compute rack on a branch using the Add Server form in the portal, and wait for its cabling.
+description: Add a physical server to a compute rack on a branch using the Backstage portal or the Streamlit Service Catalog, and wait for its cabling.
 audience: user
 sidebar_position: 2
 ---
 
 # Add a server
 
-Use the **Add Server** form in the portal to add a physical server to a compute rack. The portal creates the server from a server template on a new branch. Creating the server starts the server cabling generator, which cables the server to the leaf switches in its rack. The portal waits for that generator, then opens a proposed change for review.
+Both portals offer this workflow: the **Add Server** form in the Backstage portal, and the **Add Server** page in the Streamlit Service Catalog. Each one creates a physical server from a server template in a compute rack, on a new branch. Creating the server starts the server cabling generator, which cables the server to the leaf switches in its rack. The portal waits for the generators, then opens a proposed change for review.
+
+The local stack runs both portals: the Backstage portal at `http://localhost:7007` and the Streamlit Service Catalog at `http://localhost:8501`. The [public sandbox](../public-sandbox.md) runs only the Streamlit Service Catalog.
 
 Prerequisites:
 
@@ -15,13 +17,15 @@ Prerequisites:
 - A provisioned fabric with at least one **compute** rack ([Provision Your First Fabric](../provision-first-fabric.md)).
 - At least one `TemplateComputePhysicalServer` server template. The seed data includes server templates.
 
-## Open the form
+## In the Backstage portal
 
-On a local stack, open the portal at `http://localhost:7007`. The portal signs you in as a guest, so you do not enter Infrahub credentials. In the [public sandbox](../public-sandbox.md), open the [portal](https://portal-demo-arista-avd.opsmill.app) instead.
+### Open the form
+
+On a local stack, open the Backstage portal at `http://localhost:7007`. The portal signs you in as a guest, so you do not enter Infrahub credentials. The public sandbox does not run the Backstage portal yet; use the [Streamlit Service Catalog](#in-the-streamlit-service-catalog) there.
 
 Open the template list at `/create`, for example `http://localhost:7007/create`, and choose **Add Server**.
 
-## Fill in the form
+### Fill in the form
 
 | Field | What to enter | Checked in the form |
 |---|---|---|
@@ -35,11 +39,11 @@ The branch name is the server name in lower case, with every run of other charac
 
 The form shows an error under a field when a check fails, and does not let you continue until you fix it. If Infrahub cannot be reached, the error starts with `Cannot reach Infrahub`.
 
-### Reuse the branch if it exists
+#### Reuse the branch if it exists
 
 By default, the portal refuses a branch name that already exists. Tick **Reuse the branch if it exists** to write to the existing branch instead of creating one. The check on the server name still reads the default branch, not the reused branch.
 
-## Run the request
+### Run the request
 
 On the review step, check the values and select **Create**. The portal shows each step of the run and its log.
 
@@ -51,7 +55,7 @@ On the review step, check the values and select **Create**. The portal shows eac
 
 If a step fails after the branch exists, the run stops at that step and its message names what failed. The branch and the server stay in Infrahub, which does not roll them back. Inspect the branch in Infrahub, and delete it before you run the form again with the same server name.
 
-## Read the result
+### Read the result
 
 When the run finishes, the portal shows two links and a **Generators** line:
 
@@ -64,21 +68,65 @@ When the run finishes, the portal shows two links and a **Generators** line:
 
 A failed or unfinished cabling generator does not stop the run. The portal still opens the proposed change, so the reviewer can view what failed.
 
-If no cabling generator run starts within 120 seconds, the result line reads `generate-server-cabling did not start within 120 seconds; its result is unknown.`, and the portal still opens the proposed change. Check that the generator triggers are loaded (`uv run invoke load` loads `triggers.yml`), and check **Actions → Tasks** in Infrahub. See [Common Issues](../troubleshooting.md#portal-request-fails).
+If no cabling generator run starts within 120 seconds, the result line reads `generate-server-cabling did not start within 120 seconds; its result is unknown.`, and the portal still opens the proposed change. Check that the generator triggers are loaded (`uv run invoke load` loads `triggers.yml`), and check **Actions → Tasks** in Infrahub. See [Common Issues](../troubleshooting.md#backstage-portal-request-fails).
 
 The portal waits for the cabling generator only. The hostvars and structured configuration generators that start after it can still be running when the proposed change opens. Follow them in Infrahub under **Actions → Tasks**.
+
+## In the Streamlit Service Catalog
+
+### Open the Service Catalog
+
+On a local stack, open the Service Catalog at `http://localhost:8501`. It uses the administrator token from `.env`, so it does not ask you to sign in. In the [public sandbox](../public-sandbox.md), open the [Service Catalog](https://portal-demo-arista-avd.opsmill.app) instead, and sign in with your visitor account. From the sidebar, open **Add Server**.
+
+### Fill in the Service Catalog form
+
+| Field | Description |
+|-------|-------------|
+| **Server Name** | The host name of the new server, for example `compute-pod-a2-3-1`. |
+| **Rack** | A list of the racks with `rack_type` set to `compute`, shown as `<rack-name> (<pod-name>)`. |
+| **Server Template** | A list of the `TemplateComputePhysicalServer` templates. The template sets the server's number of interfaces, its role and other defaults. |
+
+The form shows the default branch, which supplies the rack and template options. After you submit the form, the Service Catalog creates a separate branch for the change.
+
+### Submit the Service Catalog form
+
+Select **Add Server**. The Service Catalog:
+
+1. **Creates a branch** named `add-server-<server-name>` from the default branch.
+2. **Creates the server** (`ComputePhysicalServer`) in the chosen rack, from the template, with status `provisioning`.
+3. **Adds the server to the `servers` group** in the same request. This starts the server cabling generator and the AVD generators that follow it.
+4. **Creates a proposed change** that describes the new server.
+
+The result has three links:
+
+- **View Server** opens the new `ComputePhysicalServer` in Infrahub.
+- **View Proposed Change** opens the proposed change.
+- **Track request** shows the server cabling run, the AVD generation, the checks and the review status.
+
+#### If updated configurations are missing
+
+Server cabling and AVD generation run in Infrahub after you submit the form. Select **Track request** to follow the runs before you check the updated device configurations. If an expected run is missing, or the proposed change has no updated device configurations after generation, inspect the tasks in Infrahub:
+
+1. Open the proposed change's branch in the Infrahub UI.
+2. Open **Actions → Tasks** and check the status of the hostvars and structured configuration generator runs.
+3. If they have not started, run **`generate-avd-device-hostvar`** on the affected leaves, then **`generate-avd-device-structured-config`** on the fabric.
 
 ## Review and merge
 
 In the proposed change:
 
-1. Open the **Data** tab and check that the new server exists with its interfaces and cabling. Infrahub shows `backstage-portal`, the portal's Infrahub account, as the author of the changes.
+1. Open the **Data** tab and check that the new server exists with its interfaces and cabling.
 2. Open the **Artifacts** tab and check that the leaves the server is cabled to have updated EOS configurations with the new server ports.
 3. Approve and **Merge**.
 
+Infrahub shows the account that made the changes as their author:
+
+- For a request from the Backstage portal: `backstage-portal`, the Backstage portal's Infrahub account.
+- For a request from the Streamlit Service Catalog: the administrator account on the local stack, or your visitor account in the public sandbox.
+
 ## Automated cabling flow
 
-A trigger starts the server cabling generator when a `ComputePhysicalServer` is created on a branch other than the default branch. The generator targets the `servers` group. The portal creates the server and its `servers` group membership in the same `ComputePhysicalServerCreate` mutation, so the server is a member of the group when the generator runs.
+A trigger starts the server cabling generator when a `ComputePhysicalServer` is created on a branch other than the default branch. The generator targets the `servers` group. Both portals create the server and its `servers` group membership in one mutation, so the server is a member of the group when the generator runs. The Backstage portal uses `ComputePhysicalServerCreate`, and the Streamlit Service Catalog uses `ComputePhysicalServerUpsert`.
 
 For a newly added server, the generator:
 
@@ -96,7 +144,7 @@ For a newly added server, the generator:
 
 The resulting hostvars include `port_channel.channel_id` for switch-side server LAGs, so PyAVD receives the explicit Port-Channel ID from Infrahub. For bonded servers, VLAN mode and VLAN lists are derived from the logical Bond or Port-Channel VLAN relationships, not from member Ethernet ports.
 
-## If the portal is unavailable
+## If neither portal is available
 
 In the Infrahub UI:
 
@@ -105,6 +153,9 @@ In the Infrahub UI:
 3. Follow the generator runs in **Actions → Tasks**.
 4. Create a proposed change from the branch.
 
+See [Common Issues](../troubleshooting.md) if a step fails.
+
 ## Source
 
-Form and steps: [`portal/templates/add-server.yaml`](https://github.com/opsmill/infrahub-arista-avd/blob/main/portal/templates/add-server.yaml).
+- Backstage portal form and steps: [`portal/templates/add-server.yaml`](https://github.com/opsmill/infrahub-arista-avd/blob/main/portal/templates/add-server.yaml).
+- Streamlit Service Catalog page: [`service_catalog/pages/2_Add_Server.py`](https://github.com/opsmill/infrahub-arista-avd/blob/main/service_catalog/pages/2_Add_Server.py).

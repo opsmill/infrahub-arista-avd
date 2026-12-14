@@ -1,13 +1,15 @@
 ---
 title: Add a network segment
-description: Create a VLAN, and optionally a VRF and an SVI, on a branch using the Add Network Segment form in the portal.
+description: Create a VLAN, and optionally a VRF and an SVI, on a branch using the Backstage portal or the Streamlit Service Catalog.
 audience: user
 sidebar_position: 1
 ---
 
 # Add a network segment
 
-Use the **Add Network Segment** form in the portal to request a new EVPN network segment. The portal creates a VLAN in an L2 domain. When you enter a VRF name, it also creates a VRF for a tenant and an SVI that links the VRF and the VLAN. The portal makes these changes on a new branch, runs the hostvars and structured configuration generators on that branch, and opens a proposed change for review.
+Both portals offer this workflow: the **Add Network Segment** form in the Backstage portal, and the **Add Network Segment** page in the Streamlit Service Catalog. Each one creates a VLAN in an L2 domain. When you enter a VRF name, it also creates a VRF for a tenant and an SVI that links the VRF and the VLAN. The Streamlit Service Catalog can also add the SVI under an existing VRF of the tenant. The portal makes these changes on a new branch, runs the hostvars and structured configuration generators on that branch, and opens a proposed change for review.
+
+The local stack runs both portals: the Backstage portal at `http://localhost:7007` and the Streamlit Service Catalog at `http://localhost:8501`. The [public sandbox](../public-sandbox.md) runs only the Streamlit Service Catalog.
 
 Prerequisites:
 
@@ -15,13 +17,15 @@ Prerequisites:
 - A provisioned fabric with devices and artifacts ([Provision Your First Fabric](../provision-first-fabric.md)).
 - At least one EVPN tenant. If none exists, create one with [Create a Tenant](./create-tenant.md) first.
 
-## Open the form
+## In the Backstage portal
 
-On a local stack, open the portal at `http://localhost:7007`. The portal signs you in as a guest, so you do not enter Infrahub credentials. In the [public sandbox](../public-sandbox.md), open the [portal](https://portal-demo-arista-avd.opsmill.app) instead.
+### Open the form
+
+On a local stack, open the Backstage portal at `http://localhost:7007`. The portal signs you in as a guest, so you do not enter Infrahub credentials. The public sandbox does not run the Backstage portal yet; use the [Streamlit Service Catalog](#in-the-streamlit-service-catalog) there.
 
 Open the template list at `/create`, for example `http://localhost:7007/create`, and choose **Add Network Segment**.
 
-## Fill in the form
+### Fill in the form
 
 | Field | What to enter | Checked in the form |
 |---|---|---|
@@ -40,11 +44,11 @@ The branch name is the segment name in lower case, with every run of other chara
 
 The form shows an error under a field when a check fails, and does not let you continue until you fix it. If Infrahub cannot be reached, the error starts with `Cannot reach Infrahub`.
 
-### Reuse the branch if it exists
+#### Reuse the branch if it exists
 
 By default, the portal refuses a branch name that already exists. Tick **Reuse the branch if it exists** to write to the existing branch instead of creating one. The checks on the segment name, VLAN ID and VRF name still read the default branch, not the reused branch.
 
-## Run the request
+### Run the request
 
 On the review step, check the values and select **Create**. The portal shows each step of the run and its log.
 
@@ -61,7 +65,7 @@ On the review step, check the values and select **Create**. The portal shows eac
 
 If a step fails after the branch exists, for example **Create the SVI**, the run stops at that step and its message names what failed. The branch and the nodes already created stay in Infrahub, which does not roll them back. Inspect the branch in Infrahub, and delete it before you run the form again with the same segment name.
 
-## Read the result
+### Read the result
 
 When the run finishes, the portal shows a **View proposed change** link, which opens the proposed change in Infrahub, and a **Result** list:
 
@@ -75,17 +79,38 @@ A failed or unfinished generator does not stop the run. The portal still opens t
 
 When you leave the VRF name empty, the portal creates the VLAN only. To complete the segment, create the VRF and the SVI on the branch in Infrahub before you merge.
 
+## In the Streamlit Service Catalog
+
+### Open the Service Catalog
+
+On a local stack, open the Service Catalog at `http://localhost:8501`. It uses the administrator token from `.env`, so it does not ask you to sign in. In the [public sandbox](../public-sandbox.md), open the [Service Catalog](https://portal-demo-arista-avd.opsmill.app) instead, and sign in with your visitor account. From the sidebar, open **Add Network Segment**.
+
+### Review and submit the request in the Service Catalog
+
+1. Select the **Fabric** and **EVPN tenant**. If the tenant is shared across fabrics, the review shows each fabric in scope.
+2. Enter a **Segment name**, **VLAN ID**, and an IPv4 **Gateway IP (CIDR)**, such as `10.10.100.1/24`. Select the **Layer 2 domain** for the VLAN.
+3. Choose **Use existing VRF** and select a VRF in the tenant, or choose **Create VRF** and enter its name and VNI.
+4. Select **Review change**. Check the VLAN, gateway, VRF, and branch information. Select **Edit details** to make corrections.
+5. Select **Create proposed change**. The Service Catalog creates the VLAN and SVI on a new branch created from the default branch, adds a VRF if requested, and starts AVD generation.
+6. The Service Catalog opens **Requests**. Follow the AVD generator runs, proposed change checks, and review status there. The detail page refreshes automatically and can be reopened from **Requests** in the sidebar.
+7. Select **Open proposed change** to inspect the configuration diff and review the change in Infrahub. If a run needs attention, expand **Infrahub task details** to find its task ID.
+
 ## Review and merge
 
 In the proposed change:
 
-1. Open the **Data** tab and check the new VLAN and, when you entered a VRF name, the VRF and the SVI. Infrahub shows `backstage-portal`, the portal's Infrahub account, as the author of the changes.
+1. Open the **Data** tab and check the new VLAN and, when you entered a VRF name, the VRF and the SVI.
 2. Open the **Artifacts** tab and check that the AVD EOS configurations of the devices on the target fabric include the new VLAN, VRF and SVI.
 3. Approve and **Merge** when the updated configurations are correct.
 
+Infrahub shows the account that made the changes as their author:
+
+- For a request from the Backstage portal: `backstage-portal`, the Backstage portal's Infrahub account.
+- For a request from the Streamlit Service Catalog: the administrator account on the local stack, or your visitor account in the public sandbox.
+
 After the merge, the segment exists on `main`, and Ansible inventories built from Infrahub include the new configuration on the next deployment.
 
-## If the portal is unavailable
+## If neither portal is available
 
 You can make the same change in the Infrahub UI by creating the nodes on a branch:
 
@@ -100,4 +125,5 @@ See [Common Issues](../troubleshooting.md) if a step fails.
 
 ## Source
 
-Form and steps: [`portal/templates/add-network-segment.yaml`](https://github.com/opsmill/infrahub-arista-avd/blob/main/portal/templates/add-network-segment.yaml).
+- Backstage portal form and steps: [`portal/templates/add-network-segment.yaml`](https://github.com/opsmill/infrahub-arista-avd/blob/main/portal/templates/add-network-segment.yaml).
+- Streamlit Service Catalog page: [`service_catalog/pages/1_Create_Segment.py`](https://github.com/opsmill/infrahub-arista-avd/blob/main/service_catalog/pages/1_Create_Segment.py).

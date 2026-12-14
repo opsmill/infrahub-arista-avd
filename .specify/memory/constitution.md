@@ -1,9 +1,9 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.2.1 -> 1.3.0 (minor: the Backstage service portal replaces the
-  Streamlit portal, adding a TypeScript application with its own package
-  manager, type-safety rule and quality gates)
+Version change: 1.2.1 -> 1.3.0 (minor: a Backstage service portal is added
+  next to the Streamlit portal, adding a TypeScript application with its own
+  package manager, type-safety rule and quality gates)
 
 Modified principles:
   - III. Type Safety: adds TypeScript strict mode and typed GraphQL responses
@@ -13,14 +13,12 @@ Modified principles:
 
 Added sections: None
 
-Removed sections:
-  - Technology Stack & Constraints: "Service portal dependencies" (the Streamlit
-    catalog dependency group).
+Removed sections: None
 
 Supporting sections updated:
-  - Technology Stack & Constraints: streamlit-flow-component leaves the core
-    dependencies; the portal stack (Node 24, Backstage, exact-pinned
-    @opsmill/backstage-plugin-* packages) is recorded; the package manager rule
+  - Technology Stack & Constraints: the Backstage portal stack (Node 24,
+    Backstage, exact-pinned @opsmill/backstage-plugin-* packages) is recorded
+    next to the Streamlit service portal, which stays; the package manager rule
     allows Yarn 4 for portal/ with one lockfile per JavaScript project; portal
     JavaScript dependencies are an exception to the pyproject.toml rule; the
     Infrahub image target is corrected to 1.12.5.
@@ -259,7 +257,8 @@ breaks discovery and makes cross-references expensive to maintain.
 - **Platform**: Infrahub with Neo4j, PostgreSQL, Redis, and RabbitMQ.
 - **Infrahub image**: Build and local-stack workflows target
   `INFRAHUB_BASE_VERSION=1.12.5` unless a feature explicitly plans an upgrade.
-- **Core dependencies**: `pyavd>=6.4.0,<6.5.0` and `httpx>=0.28.1`.
+- **Core dependencies**: `pyavd>=6.4.0,<6.5.0`, `httpx>=0.28.1`, and
+  `streamlit-flow-component>=1.6.1`.
 - **Development dependencies**: `infrahub-sdk` with the `all` extra at
   version >=1.19.0,
   `infrahub-testcontainers>=1.11.5,<2`, `invoke>=2.2.0`, `pytest>=8.4.1`,
@@ -272,10 +271,13 @@ breaks discovery and makes cross-references expensive to maintain.
   requirements MUST be compatible with the base image. Image smoke checks MUST
   verify runtime imports, inherited package versions, and dependency consistency.
   The lock MUST respect Infrahub's Pydantic, Uvicorn, and multipart constraints.
-  Semaphore keeps its own Python runtime and `ansible-core==2.19.13`, with
+  The Streamlit service portal uses Python 3.14.7 and starts without dependency
+  synchronization. Semaphore keeps its own Python runtime and `ansible-core==2.19.13`, with
   PyAVD and the `arista.avd` collection at 6.4.0.
-- **Service portal**: a Backstage application under `portal/`, on Node 24 or
-  later. Backstage and the `@opsmill/backstage-plugin-*` packages MUST be pinned
+- **Service portal dependencies**: the `catalog` dependency group owns Streamlit,
+  pandas, python-dotenv, and the catalog SDK constraint.
+- **Backstage portal**: a Backstage application under `portal/`, on Node 24 or
+  later, next to the Streamlit service portal. Backstage and the `@opsmill/backstage-plugin-*` packages MUST be pinned
   to exact versions. The portal image runs the Backstage backend, which also
   serves the frontend.
 - **Package manager**: `uv` with `hatchling` build backend for Python, `pnpm`

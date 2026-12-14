@@ -13,7 +13,7 @@ The portal uses the Infrahub plugins that OpsMill publishes to npm from [opsmill
 
 ## Reads, writes and sign-in
 
-- **Sign-in.** The portal signs everyone in as the Backstage user `guest`, defined in `portal/catalog/org.yaml`, on the local stack and in the public sandbox. Nobody enters Infrahub credentials in the portal. The sign-in page (`portal/packages/app/src/modules/signIn`) signs in through the auth backend automatically and has no legacy guest fallback, which would leave the browser without credentials.
+- **Sign-in.** The portal signs everyone in as the Backstage user `guest`, defined in `portal/catalog/org.yaml`, on the local stack. The public sandbox does not run the Backstage portal yet; it runs the Streamlit Service Catalog. Nobody enters Infrahub credentials in the portal. The sign-in page (`portal/packages/app/src/modules/signIn`) signs in through the auth backend automatically and has no legacy guest fallback, which would leave the browser without credentials.
 - **Reads from the browser.** Pages and form fields read Infrahub through the Backstage proxy endpoint `/api/proxy/infrahub/graphql/<branch>`, which accepts only `POST` requests and adds no token. The local stack sets `INFRAHUB_ALLOW_ANONYMOUS_ACCESS` to `true`, so Infrahub serves these requests as anonymous reads. Infrahub refuses every mutation from an anonymous session, so the proxy cannot be used to write.
 - **Writes.** Only the backend writes, with the API token of the Infrahub account `backstage-portal` (`infrahub.token`, from `PORTAL_INFRAHUB_TOKEN`). The account's role, in `portal_permissions.yml`, can view all data, and can create `EvpnTenant`, `IpamVLAN`, `IpamVRF`, `EvpnSvi` and `ComputePhysicalServer` nodes and open proposed changes only on branches other than the default branch. It holds no global permission, so it cannot change the default branch, merge, or manage accounts.
 - **Author.** Infrahub records `backstage-portal` as the author of every change. The templates write the portal user's name, from `user.entity.spec.profile.displayName` or `user.ref`, into the branch and proposed change descriptions.
@@ -145,7 +145,7 @@ To check the image, build it and run the image smoke check. The check starts the
 
 ```bash
 docker build -f Dockerfile.portal -t avd-portal-candidate .
-bash scripts/smoke_images.sh avd-infrahub-candidate avd-portal-candidate avd-semaphore-candidate
+bash scripts/smoke_images.sh avd-infrahub-candidate avd-portal-candidate avd-semaphore-candidate avd-catalog-candidate
 ```
 
 ## Upgrade Backstage and the OpsMill plugins

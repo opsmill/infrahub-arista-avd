@@ -79,9 +79,9 @@ bash scripts/smoke_images.sh <infrahub image> <portal image>   # includes the te
 
 Then run the integration suite with `$infrahub-run-integration-tests`. It includes the portal workflow test.
 
-## 7. Check that Streamlit is gone (User Story 6)
+## 7. Check that both portals run (User Story 6)
 
 ```bash
-git grep -il streamlit -- ':!specs' ':!CHANGELOG.md'   # expected: no output
-uv tree | grep -i streamlit                            # expected: no output
+curl -fsS http://localhost:8501/_stcore/health   # Streamlit portal; expected: ok
+curl -fsS http://localhost:7007/.backstage/health/v1/readiness   # Backstage portal
 ```

@@ -1,4 +1,4 @@
-# Feature Specification: Replace the Streamlit service portal with a Backstage portal
+# Feature Specification: Add a Backstage portal next to the Streamlit service portal
 
 > **Routing note.** The infrahub-speckit routing hook selected the schema template because no artifact
 > keyword matched the request. This feature is expected to need no schema change: the portal reads and
@@ -64,6 +64,10 @@ Infrahub 1.12.5.
 - Q: How does the application get the plugins, now that infrahub-backstage published them to npm in release v0.1.0? → A: From npm, at pinned exact versions. This replaces the git dependency answer above (FR-033).
 - Q: Where are the missing capabilities built (run a generator by name and wait, fail when no generator ran, check names before writing)? → A: As custom actions and form fields in this repository's Backstage application (FR-034).
 - Q: How do public sandbox visitors sign in? → A: With the same guest sign-in as the local stack. This replaces the per-user sign-in in the sandbox, and Infrahub records the portal's service account as the author (FR-020, FR-023).
+
+### Session 2026-12-14 (after the first pull request)
+
+- Q: Is the Streamlit portal removed? → A: No. The Streamlit portal stays, and the Backstage portal runs next to it. This replaces the removal in FR-035, User Story 6 and SC-005. The public sandbox keeps serving the Streamlit portal (FR-032).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -178,22 +182,20 @@ with Infrahub, and run "Generate" to confirm that a branch and a proposed change
 
 ---
 
-### User Story 6 - Run and ship the portal without Streamlit (Priority: P1)
+### User Story 6 - Run and ship the Backstage portal next to Streamlit (Priority: P1)
 
-A maintainer starts the local stack with `uv run invoke start` and finds the Backstage portal in place of
-the Streamlit application. CI builds and publishes the portal image instead of the Streamlit image. The
-public sandbox serves the Backstage portal. No Streamlit code, dependency, image or documentation remains.
+A maintainer starts the local stack with `uv run invoke start` and finds the Backstage portal next to
+the Streamlit application. CI builds, smoke-tests and publishes the portal image in addition to the
+Streamlit image. The public sandbox keeps serving the Streamlit portal.
 
-**Why this priority**: Without this, people would run two portals, and the repository would keep shipping
-Streamlit inside the Infrahub image through `streamlit-flow-component`.
+**Why this priority**: Without this, the Backstage portal cannot be run or shipped.
 
-**Independent Test**: Search the repository for `streamlit` and `service_catalog`, start the stack, open
-the portal, and run the CI image jobs.
+**Independent Test**: Start the stack, open both portals, and run the CI image jobs.
 
 **Acceptance Scenarios**:
 
 1. **Given** a fresh clone, **When** the maintainer runs the documented start command, **Then** the portal is reachable at a documented address with no manual setup beyond the existing `init-secrets` step.
-2. **Given** the migration is merged, **When** anyone searches the repository, **Then** no file outside `specs/` and `CHANGELOG.md` refers to Streamlit.
+2. **Given** the change is merged, **When** the maintainer starts the stack, **Then** the Streamlit portal is still reachable at http://localhost:8501.
 
 ---
 
@@ -236,16 +238,16 @@ the portal, and run the CI image jobs.
 - **FR-022**: Writes MUST be limited to the mutations the workflows need, and MUST NOT be able to change the default branch.
 - **FR-023**: The portal MUST write to Infrahub with one service account, which Infrahub records as the author of each change. The branch description and the proposed change description MUST name the signed-in portal user.
 
-#### Packaging, deployment and removal of Streamlit
+#### Packaging and deployment
 
 - **FR-030**: The portal MUST run as a service in the local Docker Compose stack, start after Infrahub is healthy, and be configured through environment variables set by the existing invoke tasks.
-- **FR-031**: CI MUST build, smoke-test and publish a portal image in place of the Streamlit image.
-- **FR-032**: The public sandbox MUST serve the new portal at the address that serves the Streamlit portal today.
+- **FR-031**: CI MUST build, smoke-test and publish a portal image in addition to the Streamlit image.
+- **FR-032**: The public sandbox MUST keep serving the Streamlit portal. Serving the Backstage portal there is deferred until the way the sandbox passes the portal's Infrahub token is decided.
 - **FR-033**: The Backstage application, its software templates and its AVD-specific pages MUST live in this repository. The application MUST depend on the infrahub-backstage plugins as published npm packages at pinned exact versions, not on copies of their code.
 - **FR-034**: Capabilities the plugins do not provide MUST be built as custom actions and form fields in this repository's Backstage application: running a generator by name and waiting for it, failing when an expected generator did not run, and checking names and branch names before anything is written.
-- **FR-035**: The migration MUST remove the Streamlit application, its Dockerfile, its Python dependencies (including `streamlit-flow-component` from the core dependencies), its tests, CI steps and Vale vocabulary entries, and update every document that describes it.
-- **FR-036**: The how-to guides for adding a segment, adding a server, creating a tenant and regenerating a fabric MUST describe the Backstage workflows.
-- **FR-037**: The change MUST include a changelog fragment of type `changed` or `removed`.
+- **FR-035**: The change MUST keep the Streamlit application, its Dockerfile, its Python dependencies, its tests and its CI steps unchanged, and the documents MUST describe both portals.
+- **FR-036**: The how-to guides for adding a segment, adding a server, creating a tenant and regenerating a fabric MUST describe the workflow in both portals.
+- **FR-037**: The change MUST include a changelog fragment of type `added`.
 
 #### Schema
 
@@ -268,14 +270,14 @@ the portal, and run the CI image jobs.
 - **SC-002**: A requester completes Create Tenant, Add Network Segment and Add Server, each from opening the form to seeing the proposed change link, in under 5 minutes on the local stack with one sample fabric loaded.
 - **SC-003**: In every test run, the result the portal reports for generators matches the result recorded in Infrahub.
 - **SC-004**: Invalid input is rejected before a branch is created in 100% of the edge cases listed above.
-- **SC-005**: A search of the repository for "streamlit" returns no results outside `specs/` and `CHANGELOG.md`, and the Infrahub image no longer installs Streamlit.
+- **SC-005**: Both portals start with `uv run invoke start`, and the CI image job smoke-tests both images.
 - **SC-006**: A maintainer starts the stack and reaches the portal using only the commands in the quick-start guide.
 
 ## Assumptions
 
 - The workflows keep the same scope as today. New workflows, such as the `ServiceAppAccess` request referenced in infrahub-backstage code comments, are out of scope.
 - The new portal fixes the known Streamlit defects as part of reaching the same scope: success messages before generators finish, the fixed 60 second wait in Add Server, the default branch fixed to `main`, and branch lists that do not refresh.
-- The Streamlit portal is removed in the same release that adds the Backstage portal. Both portals do not run side by side.
+- The Streamlit portal stays. Both portals run side by side, and the Streamlit portal keeps its current behaviour and defects.
 - The Semaphore project named "Service Catalog" is not part of this migration.
 - The infrahub-backstage plugins work with Infrahub 1.12.5 or can be fixed in that repository.
 

@@ -1,4 +1,6 @@
-# Implementation Plan: Replace the Streamlit service portal with a Backstage portal
+# Implementation Plan: Add a Backstage portal next to the Streamlit service portal
+
+> **Update 2026-12-14**: the Streamlit portal is kept, and the Backstage portal runs next to it. The removal of Streamlit described here was reverted; see the 2026-12-14 clarification in [spec.md](./spec.md#session-2026-12-14-after-the-first-pull-request).
 
 **Branch**: `010-backstage-service-portal` | **Date**: 2026-12-10 | **Spec**: [spec.md](./spec.md)
 

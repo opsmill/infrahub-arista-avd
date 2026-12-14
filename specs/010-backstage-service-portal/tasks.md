@@ -1,8 +1,10 @@
 ---
-description: "Task list for replacing the Streamlit service portal with a Backstage portal"
+description: "Task list for adding a Backstage portal next to the Streamlit service portal"
 ---
 
-# Tasks: Replace the Streamlit service portal with a Backstage portal
+# Tasks: Add a Backstage portal next to the Streamlit service portal
+
+> **Update 2026-12-14**: the Streamlit portal is kept, and the Backstage portal runs next to it. The removal of Streamlit described here was reverted; see the 2026-12-14 clarification in [spec.md](./spec.md#session-2026-12-14-after-the-first-pull-request).
 
 **Input**: Design documents from `specs/010-backstage-service-portal/`
 
@@ -566,6 +568,8 @@ CI and the documentation.
   `POST /api/scaffolder/v2/dry-run` against the portal image, and fail on any error.
 
 ### Removal of Streamlit
+
+> **Reverted 2026-12-14**: T074 to T080 were done and then undone. The Streamlit application, `Dockerfile.catalog`, its tests, dependencies, Compose service, CI smoke check and image are restored as they are on `main`. `scripts/smoke_images.sh` takes both the portal and the Streamlit image.
 
 - [X] T074 [US6] Delete `service_catalog/` (all 12 files, including `.streamlit/config.toml`) and
   `Dockerfile.catalog`.

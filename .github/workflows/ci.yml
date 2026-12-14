@@ -60,9 +60,10 @@ jobs:
           # No --build-arg: the Dockerfile ARG default is the version smoke_images.sh compares against.
           docker build -t avd-infrahub-smoke .
           docker build -f Dockerfile.portal -t avd-portal-smoke .
+          docker build -f Dockerfile.catalog -t avd-catalog-smoke .
           docker build -t avd-semaphore-smoke semaphore
       - name: Check isolated images
-        run: bash scripts/smoke_images.sh avd-infrahub-smoke avd-portal-smoke avd-semaphore-smoke
+        run: bash scripts/smoke_images.sh avd-infrahub-smoke avd-portal-smoke avd-semaphore-smoke avd-catalog-smoke
       # The public sandbox runs Infrahub Enterprise, so its task-worker image is built on that base too.
       - name: Build and check the Enterprise Infrahub image
         run: |

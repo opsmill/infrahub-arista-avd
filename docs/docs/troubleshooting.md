@@ -19,7 +19,8 @@ The failure modes below are the ones you'll hit most often. If your problem isn'
 
 - `http://localhost:8000` doesn't respond.
 - `uv run invoke load` fails with connection errors.
-- The portal at `http://localhost:7007` loads, but its pages show messages such as `Could not read the fabrics from Infrahub`, or its forms show errors that start with `Cannot reach Infrahub`.
+- The Backstage portal at `http://localhost:7007` loads, but its pages show messages such as `Could not read the fabrics from Infrahub`, or its forms show errors that start with `Cannot reach Infrahub`.
+- The Streamlit Service Catalog at `http://localhost:8501` loads but shows `Unable to fetch data from Infrahub`.
 
 ### Diagnose
 
@@ -187,7 +188,7 @@ Two other markers point elsewhere:
 See [CloudVision Validation](./cloudvision.md) for the full behaviour and
 [Checks](./developer-guide/checks.md) for how to run the check directly.
 
-## Portal is down but Infrahub is up
+## Backstage portal is down but Infrahub is up
 
 ### Symptoms
 
@@ -198,7 +199,7 @@ See [CloudVision Validation](./cloudvision.md) for the full behaviour and
 ### Diagnose
 
 The `portal` service starts only after `infrahub-server` is healthy. Its health check requests the
-portal's readiness endpoint, which you can also request yourself:
+Backstage portal's readiness endpoint, which you can also request yourself:
 
 ```bash
 curl -i http://localhost:7007/.backstage/health/v1/readiness
@@ -209,7 +210,7 @@ A ready portal answers with HTTP 200.
 
 ### Fix
 
-Restart the portal container:
+Restart the Backstage portal container:
 
 ```bash
 uv run invoke restart --component=portal
@@ -221,19 +222,52 @@ uv run invoke restart --component=portal
 docker compose -f docker-compose.yml -f docker-compose.override.yml config --services
 ```
 
-If the portal is unavailable and you need to complete a request, make the change in the Infrahub UI.
-Each how-to guide has a section that lists the steps:
+While the Backstage portal is down, you can run the same workflows in the Streamlit Service Catalog
+at `http://localhost:8501`, or in the Infrahub UI as described in
+[Neither portal is available](#neither-portal-is-available).
 
-- [Add a network segment](./how-to/add-network-segment.md#if-the-portal-is-unavailable)
-- [Add a server](./how-to/add-server.md#if-the-portal-is-unavailable)
-- [Create a tenant](./how-to/create-tenant.md#if-the-portal-is-unavailable)
-- [Regenerate a fabric](./how-to/regenerate-fabric.md#if-the-portal-is-unavailable)
-
-## Portal pages fail with HTTP 401
+## Streamlit Service Catalog is down but Infrahub is up
 
 ### Symptoms
 
-- The portal's pages show errors, and the browser's developer tools list HTTP 401 responses from `/api/catalog`, `/api/permission` or `/api/proxy`.
+- `http://localhost:8000` works.
+- `http://localhost:8501` returns connection refused or a blank page.
+
+### Fix
+
+Restart the Streamlit Service Catalog container:
+
+```bash
+uv run invoke restart --component=service-catalog
+```
+
+The Compose service is named `service-catalog`; `--component` takes a Compose service name, which
+you can list with:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml config --services
+```
+
+While the Service Catalog is down, you can run the same workflows in the Backstage portal at
+`http://localhost:7007`, or in the Infrahub UI as described in
+[Neither portal is available](#neither-portal-is-available).
+
+## Neither portal is available
+
+If neither the Backstage portal nor the Streamlit Service Catalog is available and you need to
+complete a workflow, make the change in the Infrahub UI. Each how-to guide has a section that lists
+the steps:
+
+- [Add a network segment](./how-to/add-network-segment.md#if-neither-portal-is-available)
+- [Add a server](./how-to/add-server.md#if-neither-portal-is-available)
+- [Create a tenant](./how-to/create-tenant.md#if-neither-portal-is-available)
+- [Regenerate a fabric](./how-to/regenerate-fabric.md#if-neither-portal-is-available)
+
+## Backstage portal pages fail with HTTP 401
+
+### Symptoms
+
+- The Backstage portal's pages show errors, and the browser's developer tools list HTTP 401 responses from `/api/catalog`, `/api/permission` or `/api/proxy`.
 - The response body reads `Missing credentials`.
 
 ### Cause
@@ -244,11 +278,11 @@ A browser that earlier used Backstage's standard guest sign-in page can hold the
 
 Reload the portal. If the errors stay, remove `enableLegacyGuestToken` from the site's local storage in the browser's developer tools, or open the portal in a private window.
 
-## Portal request fails
+## Backstage portal request fails
 
 ### Symptoms
 
-A run of a portal form stops with an error, or its result lists a generator that failed, did not
+A run of a Backstage portal form stops with an error, or its result lists a generator that failed, did not
 start or did not finish.
 
 ### Diagnose and fix

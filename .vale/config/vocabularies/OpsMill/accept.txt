@@ -20,6 +20,7 @@ Corepack
 Infrahub
 Makefile
 Pydantic
+Streamlit
 containerlab
 infrahubctl
 mypy

@@ -1,4 +1,4 @@
-# Research: Replace the Streamlit service portal with a Backstage portal
+# Research: Add a Backstage portal next to the Streamlit service portal
 
 **Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Date**: 2026-12-10
 
@@ -394,6 +394,8 @@ Recorded as risk K-1 in [plan.md](./plan.md#risks-and-open-items).
     `Dockerfile.portal`.
 
 ## R15. Removal of Streamlit
+
+> **Update 2026-12-14**: the Streamlit portal is kept, and the Backstage portal runs next to it. The removal of Streamlit decided here was reverted; see the 2026-12-14 clarification in [spec.md](./spec.md#session-2026-12-14-after-the-first-pull-request).
 
 **Decision**: remove everything in one change, after the new portal reaches parity.
 

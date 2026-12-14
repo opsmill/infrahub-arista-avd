@@ -37,6 +37,9 @@ Key docs to read before larger changes:
 - `menus/` - Infrahub UI menu definitions.
 - `docs/` - Docusaurus documentation.
 - `lab/` - ContainerLab artifact/deployment helpers.
+- `service_catalog/` - the Streamlit Service Catalog: the day-2 workflow pages
+  (`pages/`) and the Infrahub client helpers (`utils/`). Built by
+  `Dockerfile.catalog`.
 - `portal/` - the Backstage portal: request templates (`templates/`), the app and
   backend (`packages/`), and the internal AVD plugins (`plugins/`). Built by
   `Dockerfile.portal`; see `docs/docs/developer-guide/portal.md`.
@@ -59,9 +62,14 @@ Key docs to read before larger changes:
 - AVD transforms render artifacts from the stored files: EOS config, device docs,
   fabric docs, cabling plan, ANTA catalog, and computed interface descriptions.
 - PyAVD is version-sensitive; the project targets `pyavd>=6.4.0,<6.5.0`.
-- The portal is a Backstage application in `portal/` for day-2 workflows. Every
-  workflow checks the request before writing, operates on an Infrahub branch, writes
-  with the `backstage-portal` account, and produces a proposed change for review.
+- Two portals offer the day-2 workflows (add a network segment, add a server, create
+  a tenant, regenerate a fabric). In both, every workflow operates on an Infrahub
+  branch and produces a proposed change for review.
+  - The Streamlit Service Catalog in `service_catalog/` (Compose service
+    `service-catalog`, port 8501) writes with `INFRAHUB_API_TOKEN` when it is set, as
+    in the local stack, and otherwise asks the user to sign in to Infrahub.
+  - The Backstage portal in `portal/` (Compose service `portal`, port 7007) checks
+    each request before writing and writes with the `backstage-portal` account.
 
 ## Generator and transform inventory
 
@@ -153,6 +161,7 @@ uv run invoke stop
 uv run invoke destroy
 uv run invoke restart
 uv run invoke restart --component=infrahub-server
+uv run invoke restart --component=service-catalog
 uv run invoke restart --component=portal
 uv run invoke load
 uv run invoke sandbox-setup

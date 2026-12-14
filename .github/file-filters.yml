@@ -20,6 +20,7 @@ python_all:
 
 images: &images
   - 'Dockerfile'
+  - 'Dockerfile.catalog'
   - 'Dockerfile.portal'
   - 'semaphore/Dockerfile'
   - 'pyproject.toml'
@@ -27,6 +28,7 @@ images: &images
   - '.python-version'
   - 'src/**/*.py'
   - 'ansible/**/*'
+  - 'service_catalog/**/*'
   - 'portal/**/*'
   - 'scripts/smoke_images.sh'
   - 'scripts/smoke_portal.cjs'
