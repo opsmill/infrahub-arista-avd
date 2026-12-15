@@ -58,12 +58,17 @@ def infrahub(query: str, variables: dict[str, Any] | None = None, branch: str = 
     return body["data"]
 
 
-def first_id(kind: str, filters: str = "") -> str:
-    data = infrahub(f"{{ {kind}{f'({filters})' if filters else ''} {{ edges {{ node {{ id }} }} }} }}")
+def first_node(kind: str, filters: str = "") -> dict[str, str]:
+    """The first node of a kind on main, as an InfrahubNodePicker with `storeLabel` stores it."""
+    data = infrahub(f"{{ {kind}{f'({filters})' if filters else ''} {{ edges {{ node {{ id display_label }} }} }} }}")
     edges = data[kind]["edges"]
     if not edges:
         pytest.skip(f"No {kind} on main; load the design with `uv run invoke load`")
-    return str(edges[0]["node"]["id"])
+    return {"id": str(edges[0]["node"]["id"]), "label": str(edges[0]["node"]["display_label"])}
+
+
+def first_id(kind: str, filters: str = "") -> str:
+    return first_node(kind, filters)["id"]
 
 
 class Portal:
@@ -199,7 +204,7 @@ def test_create_tenant_rejects_an_existing_name_before_any_branch(portal: Portal
     )
 
     assert result["status"] == "failed"
-    assert f'tenant "{name}" already exists' in result["log"]
+    assert f'1 EvpnTenant node matches name__value "{name}" on branch main' in result["log"]
     assert not infrahub("query ($n: String!) { Branch(name: $n) { name } }", {"n": branch})["Branch"]
 
 
@@ -211,11 +216,11 @@ def test_add_network_segment(portal: Portal, branches: list[str], with_vrf: bool
     vlan_id = 3000 + int(uuid.uuid4().hex[:2], 16)
     values: dict[str, Any] = {
         "name": name,
-        "tenant": first_id("EvpnTenant"),
-        "l2domain": first_id("IpamL2Domain"),
+        "tenant": first_node("EvpnTenant"),
+        "l2domain": first_node("IpamL2Domain"),
         "vlanId": vlan_id,
         "gateway": "10.250.1.1/24",
-        "fabric": first_id("NetworkFabric"),
+        "fabric": first_node("NetworkFabric"),
         "branch": branch,
         "reuseBranch": False,
     }
@@ -234,6 +239,13 @@ def test_add_network_segment(portal: Portal, branches: list[str], with_vrf: bool
     assert counts["IpamVLAN"]["count"] == 1
     assert counts["IpamVRF"]["count"] == (1 if with_vrf else 0)
     assert counts["EvpnSvi"]["count"] == (1 if with_vrf else 0)
+    description = infrahub(
+        "query ($b: String!) { CoreProposedChange(source_branch__value: $b) { edges { node { description { value } } } } }",
+        {"b": branch},
+    )["CoreProposedChange"]["edges"][0]["node"]["description"]["value"]
+    # The labels the pickers stored name the tenant and the fabric.
+    assert values["tenant"]["label"] in description
+    assert values["fabric"]["label"] in description
 
 
 def test_add_network_segment_rejects_a_bad_gateway(portal: Portal, branches: list[str]) -> None:
@@ -245,11 +257,11 @@ def test_add_network_segment_rejects_a_bad_gateway(portal: Portal, branches: lis
         "add-network-segment",
         {
             "name": name,
-            "tenant": first_id("EvpnTenant"),
-            "l2domain": first_id("IpamL2Domain"),
+            "tenant": first_node("EvpnTenant"),
+            "l2domain": first_node("IpamL2Domain"),
             "vlanId": 100,
             "gateway": "10.0.0.300/24",
-            "fabric": first_id("NetworkFabric"),
+            "fabric": first_node("NetworkFabric"),
             "branch": branch,
             "reuseBranch": False,
         },
@@ -269,8 +281,8 @@ def test_add_server_waits_for_the_triggered_cabling_run(portal: Portal, branches
         "add-server",
         {
             "name": name,
-            "rack": first_id("LocationRack", 'rack_type__value: "compute"'),
-            "template": first_id("TemplateComputePhysicalServer"),
+            "rack": first_node("LocationRack", 'rack_type__value: "compute"'),
+            "template": first_node("TemplateComputePhysicalServer"),
             "branch": branch,
             "reuseBranch": False,
         },
@@ -319,7 +331,7 @@ def test_generate_fabric_runs_the_fabric_generator_for_one_fabric(portal: Portal
     branches.append(branch)
 
     result = portal.run(
-        "generate-fabric", {"fabric": first_id("NetworkFabric"), "branch": branch, "reuseBranch": False}
+        "generate-fabric", {"fabric": first_node("NetworkFabric"), "branch": branch, "reuseBranch": False}
     )
 
     assert result["status"] == "completed", result["log"]
@@ -348,16 +360,16 @@ def test_add_network_segment_rejects_a_vlan_id_taken_in_the_l2_domain(portal: Po
         "add-network-segment",
         {
             "name": name,
-            "tenant": first_id("EvpnTenant"),
-            "l2domain": vlan["l2domain"]["node"]["id"],
+            "tenant": first_node("EvpnTenant"),
+            "l2domain": {"id": vlan["l2domain"]["node"]["id"], "label": "L2 domain"},
             "vlanId": vlan["vlan_id"]["value"],
             "gateway": "10.250.2.1/24",
-            "fabric": first_id("NetworkFabric"),
+            "fabric": first_node("NetworkFabric"),
             "branch": branch,
             "reuseBranch": False,
         },
     )
 
     assert result["status"] == "failed"
-    assert f"VLAN ID {vlan['vlan_id']['value']} in the chosen L2 domain already exists" in result["log"]
+    assert f"IpamVLAN node matches vlan_id__value {vlan['vlan_id']['value']}" in result["log"]
     assert not infrahub("query ($n: String!) { Branch(name: $n) { name } }", {"n": branch})["Branch"]

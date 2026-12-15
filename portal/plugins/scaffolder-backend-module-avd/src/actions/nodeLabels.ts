@@ -20,9 +20,10 @@ export function idsOf(nodes: unknown): string[] {
 
 /**
  * avd:nodes:labels -- the display labels of chosen nodes, joined into one
- * line, so templates can name the requester's choices in descriptions. The
- * pickers store only IDs, and template expressions cannot join a list of
- * nested values.
+ * line, so templates can name the requester's choices in descriptions. A
+ * multi-select InfrahubNodePicker stores only `{ id }` items (`storeLabel`
+ * applies to single-node pickers only), and template expressions cannot join
+ * a list of nested values.
  */
 export function createNodeLabelsAction(deps: ActionDeps) {
   return createTemplateAction({

@@ -30,13 +30,13 @@ Open the template list at `/create`, for example `http://localhost:7007/create`,
 | Field | What to enter | Checked in the form |
 |---|---|---|
 | **Segment name** | The VLAN name, which is also the SVI name when you enter a VRF name. For example `web-services`. Required. | No VLAN with this name exists on the default branch. |
-| **Tenant** | An EVPN tenant. Required. | Chosen from the tenants on `main`. |
-| **L2 domain** | The L2 domain of the VLAN. Required. | Chosen from the L2 domains on `main`. |
+| **Tenant** | An EVPN tenant. Required. | Chosen from the tenants on the default branch. |
+| **L2 domain** | The L2 domain of the VLAN. Required. | Chosen from the L2 domains on the default branch. |
 | **VLAN ID** | A number from 1 to 4094. The default is `100`. | No VLAN with this ID exists in the chosen L2 domain. |
 | **Gateway IP (CIDR)** | The virtual address of the SVI as an IPv4 address in CIDR notation, for example `10.10.100.1/24`. Required. | The prefix length is from 1 to 31. For a prefix length of 30 or less, the address is not the network or broadcast address of its subnet. |
 | **VRF name** | Optional. Leave it empty to create the VLAN only. | No VRF with this name exists on the default branch. |
 | **VRF VNI** | Shown only when you enter a VRF name. A number from 1 to 16777215. The default is `100`. | Range only. |
-| **Target fabric** | The fabric the segment is for. Required. The portal writes the fabric name in the proposed change description. It does not link the VLAN, VRF or SVI to the fabric. | Chosen from the fabrics on `main`. |
+| **Target fabric** | The fabric the segment is for. Required. The portal writes the fabric name in the proposed change description. It does not link the VLAN, VRF or SVI to the fabric. | Chosen from the fabrics on the default branch. |
 | **Branch** | Filled in from the segment name as `add-segment-<segment name>`, and read-only. | The name is a valid branch name, and the branch does not exist unless you tick **Reuse the branch if it exists**. |
 | **Reuse the branch if it exists** | Off by default. | Not applicable. |
 
@@ -50,18 +50,17 @@ By default, the portal refuses a branch name that already exists. Tick **Reuse t
 
 ### Run the request
 
-On the review step, check the values and select **Create**. The portal shows each step of the run and its log.
+On the review step, check the values and select **Create**. The review step shows the tenant, the L2 domain and the target fabric by name. The portal shows each step of the run and its log.
 
-1. **Read the tenant name** and **Read the fabric name**: the portal reads the names of the nodes you chose, for the descriptions.
-2. **Check the request**: the portal repeats the checks before it writes anything. It checks the branch name and whether the branch exists, the segment name, the VLAN ID in the chosen L2 domain, and the gateway. If a check fails, the run stops with one message that lists every conflict, for example `Cannot create the request: branch "add-segment-web-services" already exists; choose another name, or tick "Reuse the branch if it exists"; VLAN "web-services" already exists.` Nothing is written to Infrahub.
-3. **Check the VRF**: only when you entered a VRF name. The portal checks that no VRF with this name exists.
-4. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: add network segment web-services.`
-5. **Create the VLAN**: an `IpamVLAN` with status `active` in the chosen L2 domain.
-6. **Create the VRF**: only when you entered a VRF name. An `IpamVRF` in the `default` namespace, linked to the tenant.
-7. **Create the SVI**: only when you entered a VRF name. An enabled `EvpnSvi` with the VLAN ID as its SVI ID and the gateway as its virtual address, linked to the VRF and the VLAN.
-8. **Run the hostvars generator**: the portal runs `generate-avd-device-hostvar` on the branch and waits for it to finish.
-9. **Run the structured configuration generator**: the portal runs `generate-avd-device-structured-config` on the branch and waits for it to finish.
-10. **Open the proposed change**: from the branch to the default branch, named `Add network segment: <segment name>`. The description lists the tenant, the target fabric, the VLAN ID, the gateway, the VRF and the portal user.
+1. **Check that the VLAN name is free**, **Check that the VLAN ID is free in the L2 domain** and, only when you entered a VRF name, **Check that the VRF name is free**: the portal checks again, on the default branch, that no node uses the name or the VLAN ID. If one does, the run stops at that step with a message such as `infrahub:node:assertabsent: 1 IpamVLAN node matches name__value "web-services" on branch main: web-services`. Nothing is written to Infrahub.
+2. **Check the branch and the gateway**: the portal checks the branch name, that the branch does not exist unless you ticked **Reuse the branch if it exists**, and the gateway. If a check fails, the run stops with one message that lists every problem, for example `Cannot create the request: branch "add-segment-web-services" already exists; choose another name, or tick "Reuse the branch if it exists".` Nothing is written to Infrahub.
+3. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: add network segment web-services.`
+4. **Create the VLAN**: an `IpamVLAN` with status `active` in the chosen L2 domain.
+5. **Create the VRF**: only when you entered a VRF name. An `IpamVRF` in the `default` namespace, linked to the tenant.
+6. **Create the SVI**: only when you entered a VRF name. An enabled `EvpnSvi` with the VLAN ID as its SVI ID and the gateway as its virtual address, linked to the VRF and the VLAN.
+7. **Run the hostvars generator**: the portal runs `generate-avd-device-hostvar` on the branch and waits for it to finish.
+8. **Run the structured configuration generator**: the portal runs `generate-avd-device-structured-config` on the branch and waits for it to finish.
+9. **Open the proposed change**: from the branch to the default branch, named `Add network segment: <segment name>`. The description lists the tenant, the target fabric, the VLAN ID, the gateway, the VRF and the portal user.
 
 If a step fails after the branch exists, for example **Create the SVI**, the run stops at that step and its message names what failed. The branch and the nodes already created stay in Infrahub, which does not roll them back. Inspect the branch in Infrahub, and delete it before you run the form again with the same segment name.
 

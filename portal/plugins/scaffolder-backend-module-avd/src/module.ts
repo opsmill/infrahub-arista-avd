@@ -11,7 +11,6 @@ import {
 import { createPreflightCheckAction } from './actions/preflight';
 import { createGeneratorRunAction } from './actions/generatorRun';
 import { createGeneratorAwaitTriggerAction } from './actions/generatorAwaitTrigger';
-import { createProposedChangeOpenAction } from './actions/proposedChangeOpen';
 import { createNodeLabelsAction } from './actions/nodeLabels';
 
 /**
@@ -45,7 +44,6 @@ export const scaffolderModuleAvd = createBackendModule({
           createPreflightCheckAction(deps),
           createGeneratorRunAction(deps),
           createGeneratorAwaitTriggerAction(deps),
-          createProposedChangeOpenAction(deps),
           createNodeLabelsAction(deps),
         );
       },

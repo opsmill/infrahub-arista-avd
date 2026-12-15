@@ -79,9 +79,10 @@ infrahub:
   defaultBranch: main
   actions:
     # The only mutations the templates may send (FR-022). The avd:* actions
-    # send CoreGeneratorDefinitionRun and CoreProposedChangeCreate themselves.
+    # send CoreGeneratorDefinitionRun themselves.
     allowedMutations:
       - BranchCreate
+      - CoreProposedChangeCreate
       - EvpnTenantCreate
       - IpamVLANCreate
       - IpamVRFCreate

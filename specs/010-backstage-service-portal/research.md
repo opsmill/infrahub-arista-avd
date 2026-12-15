@@ -9,6 +9,8 @@ that were rejected. Evidence comes from:
 - [opsmill/infrahub-backstage](https://github.com/opsmill/infrahub-backstage) at commit `7362ebd`
   ([release v0.1.0](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.1.0)); the plugin source
   is unchanged since commit `af4ebf5`, where it was read in detail;
+- for R18, the [infrahub-backstage changelog at v0.2.1](https://github.com/opsmill/infrahub-backstage/blob/v0.2.1/CHANGELOG.md)
+  and the issues it links;
 - a local Infrahub 1.12.5 stack, checked by GraphQL introspection and by test writes on a throwaway branch
   that was deleted afterwards;
 - a throwaway Backstage 1.57 application built under `/tmp`, outside both repositories;
@@ -19,7 +21,7 @@ The user took four of these decisions during planning. Each one is marked "user 
 ## R1. Where the plugins come from
 
 **Decision** (user decision): depend on the seven `@opsmill/backstage-plugin-*` packages from npm at the
-exact version `0.1.0`, without a range.
+exact version `0.1.0`, without a range. Since 2026-12-15, the exact version is `0.2.1` (R18).
 
 **Rationale**:
 
@@ -95,14 +97,18 @@ schema by introspection, and the read queries were run live. All exist with the 
 1. **An upsert overwrites an existing node.** Running `EvpnTenantUpsert` twice with the same name updated the
    first tenant. `EvpnTenantCreate` with an existing name failed with `UNIQUENESS_VIOLATION`. The portal
    therefore writes with `<Kind>Create` mutations through `infrahub:graphql:execute`, not with
-   `infrahub:node:upsert`.
+   `infrahub:node:upsert`. Since version 0.2.0, `infrahub:node:upsert` with `mode: create` sends
+   `<Kind>Create`, and Add Server uses it (R18).
 2. **`infrahub:proposedchange:create` sends its mutation to the default branch.** On `main`, Infrahub requires
    the `edit_default_branch` global permission for that, and FR-022 forbids it. The Streamlit portal sends
    the same mutation to the source branch instead (`service_catalog/utils/api.py:203-211`), which needs no
-   permission on `main`. The portal does the same through a custom action (R7).
+   permission on `main`. The portal does the same through a custom action (R7). Version 0.2.0 sends the
+   mutation to the source branch, and the templates use the plugin action since 0.2.1 (R18).
 3. **Every plugin request times out after 60 seconds** (`plugins/infrahub-node/src/client.ts:11`). Blocking
    calls such as `CoreGeneratorDefinitionRun(wait_until_completion: true)` fail on long runs while Infrahub
-   continues. The portal submits generator runs without waiting and polls the task instead (R6).
+   continues. The portal submits generator runs without waiting and polls the task instead (R6). Version
+   0.2.0 makes the limit configurable with `infrahub.requestTimeoutSeconds`; the portal keeps the default
+   (R18).
 4. Two workarounds in the plugins for 1.10.6 are no longer needed but cause no harm: `TaskNode.error` now
    exists, and `/api/schema/json_schema/{kind}` now works for kinds with List attributes.
 
@@ -130,6 +136,10 @@ Other facts:
   not ask for it. Not checked.
 
 **Decision**: the pre-write check (R8) tests every constraint in this table on the default branch.
+
+**What the templates check** (since 2026-12-15, R18): the `infrahub:node:assertabsent` steps check the
+`EvpnTenant`, `IpamVLAN`, `IpamVRF` and `ComputePhysicalServer` constraints in this table on the default
+branch. No step checks the `EvpnSvi` constraints.
 
 ## R6. Running generators and waiting for them
 
@@ -170,6 +180,11 @@ Other facts:
   pod, rack, hostvar and structured config generators. The portal reports the result of the fabric
   generator, as User Story 5 asks, and states that the generators started by triggers continue to run.
 
+**Plugin release 0.2.0** ([#88](https://github.com/opsmill/infrahub-backstage/issues/88)):
+`infrahub:generators:await` can now run one definition by name (`definition`), fail when no task is found
+(`requireTask: true`), and wait for a triggered run (`trigger: false`). It still fails the step when a
+generator fails, so the templates keep the custom actions (R18).
+
 **Alternatives considered**:
 
 - Fixing `infrahub:generators:await` upstream. The user chose custom actions in this repository.
@@ -187,6 +202,12 @@ branch. It returns:
 
 **Rationale**: see R4 item 2. `infrahub:graphql:execute` could send the mutation, but returns only the
 internal address, which visitors cannot open.
+
+**Replaced on 2026-12-15** (R18): every template opens the proposed change with the plugin action
+`infrahub:proposedchange:create`, which sends the mutation to the source branch since version 0.2.0
+([#87](https://github.com/opsmill/infrahub-backstage/issues/87)) and outputs `id` and `url`.
+`avd:proposedchange:open` was removed. The Add Server link to the server is now the `url` output of the
+`infrahub:node:upsert` step.
 
 ## R8. Checks before anything is written
 
@@ -206,6 +227,14 @@ internal address, which visitors cannot open.
    checks before `infrahub:branch:create`. It fails the run with one readable message that lists every
    conflict. The backend check is the one that counts, because a form check can be skipped (a stale form,
    or a direct API call).
+
+   **Changed on 2026-12-15** (R18): names that must not exist yet are checked by one plugin step,
+   `infrahub:node:assertabsent`, per name, placed before `avd:preflight:check`. Each step fails on its own
+   with the plugin's message, for example
+   `infrahub:node:assertabsent: 1 EvpnTenant node matches name__value "blue" on branch main: blue`, so a
+   run reports the first conflict it finds, not every conflict at once. `avd:preflight:check` no longer has a
+   `checks` input. It checks the branch name, whether the branch exists, and the `cidr` values, and lists
+   those problems in one message.
 
 **Rationale**:
 
@@ -236,6 +265,18 @@ pre-write check skips the branch check and `reuseExisting` is set on `infrahub:b
 - **Names for descriptions.** The pickers store only IDs. To name the tenant and fabric in the proposed
   change description (FR-007), the template reads them with an `infrahub:graphql:execute` step.
 
+**Changed on 2026-12-15** (R18):
+
+- Each picker that chooses one node (tenant, L2 domain, target fabric, rack, server template, and the
+  Generate Fabric fabric) uses `type: object`, `defaultBranch: true` and `storeLabel: true`
+  ([#93](https://github.com/opsmill/infrahub-backstage/issues/93)). It stores `{ id, label }`. Templates send
+  `${{ parameters.<field>.id }}` to Infrahub and write `${{ parameters.<field>.label }}` into descriptions.
+- The compute rack field is an `InfrahubNodePicker` with `kind: LocationRack`,
+  `filters: { rack_type__value: compute }` and `labelTemplate: '{name.value} ({pod.node.name.value})'`.
+  `AvdComputeRackPicker` was removed.
+- The Create Tenant fabrics field keeps `type: array`, which stores a list of `{ id }`. Its names for the
+  description come from an `avd:nodes:labels` step, because `storeLabel` does not apply to arrays.
+
 ## R10. Pages: home page and fabric view
 
 **Decision**: a frontend plugin in this repository, `@internal/backstage-plugin-avd`. It provides:
@@ -254,11 +295,19 @@ pre-write check skips the branch check and `reuseExisting` is set on `infrahub:b
 - **Cabling diagram.** A custom component built on `@xyflow/react`, a dependency the plugin package
   already brings in. It places devices in rows by role and merges parallel links into one line labelled
   `Nx`. `InfrahubGraph` has no layout by role.
+  - **Changed on 2026-12-15** (R18): the diagram is drawn with `InfrahubGraph`. Since version 0.2.0, it
+    draws a node at a given `position` and with its own `colour`, and an edge with a line `width`
+    ([#96](https://github.com/opsmill/infrahub-backstage/issues/96)). `cablingLayout.ts` still computes the
+    rows and merges the parallel links. The portal no longer depends on `@xyflow/react` directly.
 - **Branch selector.** A custom selector that fetches the branch list each time it opens, using
   `useInfrahubBranches` and `setInfrahubBranch`.
   - The plugin's `BranchPicker` fetches the list once, when it is first shown (`BranchPicker.tsx:43-45`),
     which breaks FR-011.
   - The chosen branch is shared by every page and is kept in browser storage (`branch.tsx:33,56`).
+  - **Changed on 2026-12-15** (R18): since version 0.2.0, `useInfrahubBranches` returns a `refetch`
+    function ([#94](https://github.com/opsmill/infrahub-backstage/issues/94)). The selector calls it each time
+    its menu opens, and lists the branches in the order the hook returns them. It still selects the default
+    branch when the remembered branch is no longer in the list (R17, test round 5).
 - **The "Generate" action.** A link to the Generate Fabric template, with the fabric and a suggested branch
   name filled in through `?formData=`. The requester still sees the form and its checks.
 
@@ -457,7 +506,10 @@ Checked on the local stack (Infrahub 1.12.5, seed fabric `single-dc-l3ls`) on 20
 - **Form fields.** `minItems` on a multi-select `InfrahubNodePicker` makes the form library pad the list
   with an empty entry, which the picker cannot read, and the page fails. A `required` multi-select picker is
   blocked by the browser's own required-field check. Create Tenant therefore checks "at least one fabric" in
-  its first step (`avd:nodes:labels` with `atLeast: 1`).
+  its first step (`avd:nodes:labels` with `atLeast: 1`). Version 0.2.0 fixes both
+  ([#92](https://github.com/opsmill/infrahub-backstage/issues/92)). Since 2026-12-15, the fabrics field sets
+  `minItems: 1` and is listed in `required`. The `avd:nodes:labels` step keeps `atLeast: 1`, which also
+  refuses a run started without the form.
 - **Home page layout.** At a 1280-pixel window the home page grid has 10 columns, so two widgets of width 6
   do not fit side by side. The layout uses widths of 5.
 - **The image.** Directories that root creates during the build are not readable by the `node` user in this
@@ -504,6 +556,8 @@ end-to-end tests passed on that stack without any manual step.
   and the proposed change.
 - **Known limitation.** The scaffolder's review step lists the values the pickers store, so the rack and the
   server template appear as node IDs there. The result page and the proposed change name them correctly.
+  Since 2026-12-15, the single-node pickers store `{ id, label }` with `storeLabel: true`, and the review
+  step shows the label (R18). The Create Tenant fabrics field still stores only node IDs.
 
 ### Reported after testing: HTTP 401 errors in a browser
 
@@ -515,3 +569,78 @@ storage. The legacy identity sends no token, and on later loads that setting win
 a second prompt. The portal now installs its own sign-in page (`portal/packages/app/src/modules/signIn`):
 Backstage's `ProxiedSignInPage` with the `guest` provider, which signs in through the backend
 automatically, has no legacy fallback, and removes the stored setting.
+
+## R18. Plugin release 0.2.1
+
+**Decision** (2026-12-15): pin every `@opsmill/backstage-plugin-*` package to exactly `0.2.1`
+([release v0.2.1](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.2.1),
+[changelog](https://github.com/opsmill/infrahub-backstage/blob/v0.2.1/CHANGELOG.md)). Version 0.2.0 was not
+published to npm; the changelog states that 0.2.1 is the first published version with the 0.2.0 changes.
+
+**Adopted**:
+
+- **Opening the proposed change.** `infrahub:proposedchange:create` sends its mutation to the source branch
+  ([#87](https://github.com/opsmill/infrahub-backstage/issues/87)). Every template's `pc` step uses it, and
+  the custom action `avd:proposedchange:open` was removed. The action checks its mutation against the
+  allowed mutations, so `CoreProposedChangeCreate` was added to `infrahub.actions.allowedMutations` in
+  `portal/app-config.yaml`.
+- **Creating a node only when it does not exist.** `infrahub:node:upsert` with `mode: create` sends
+  `<Kind>Create` ([#89](https://github.com/opsmill/infrahub-backstage/issues/89)). The Add Server `server`
+  step uses it, and its `id` and `url` outputs replace the GraphQL response path and the link built from
+  `infrahubUrl`. The other templates still write with `infrahub:graphql:execute` and `<Kind>Create`
+  mutations.
+- **Checking names before writing.** `infrahub:node:assertabsent` fails the run when a node of a kind
+  matches the given filters, and writes nothing
+  ([#89](https://github.com/opsmill/infrahub-backstage/issues/89)). The templates have one such step per name
+  that must not exist yet, before `avd:preflight:check`. Each step fails on its own, with the plugin's
+  message. `avd:preflight:check` lost its `checks` input.
+- **Node picker labels and branch.** `InfrahubNodePicker` takes `labelTemplate`, `storeLabel: true` and
+  `defaultBranch: true` ([#93](https://github.com/opsmill/infrahub-backstage/issues/93)). Every single-node
+  picker uses `type: object`, `defaultBranch: true` and `storeLabel: true`, so the review step shows the
+  label. The `avd:nodes:labels` steps in Add Network Segment and Generate Fabric were removed. The Add Server
+  rack field uses `filters` and `labelTemplate`, and `AvdComputeRackPicker` was removed. `AvdUniqueName`
+  reads the node ID from a scope field that stores `{ id, label }`. The fabric page's "Generate" button fills
+  in `fabric` as `{ id, label }`.
+- **Multi-select picker with `minItems`.** The picker no longer breaks the form when the template sets
+  `minItems`, or refuses the step when the field is in `required`
+  ([#92](https://github.com/opsmill/infrahub-backstage/issues/92)). The Create Tenant fabrics field sets
+  `minItems: 1` and is listed in `required`.
+- **Branch list.** `useInfrahubBranches` returns a `refetch` function
+  ([#94](https://github.com/opsmill/infrahub-backstage/issues/94)). The sidebar `BranchSelector` uses the hook
+  and calls `refetch` each time its menu opens, instead of its own query.
+- **Queries from form validators.** `queryInfrahub` sends a query through the Backstage proxy
+  ([#95](https://github.com/opsmill/infrahub-backstage/issues/95)). `infrahubRead` in the form field package
+  calls it instead of its own `fetch`.
+- **Cabling diagram.** `InfrahubGraph` draws a node at a given `position` with its own `colour`, and an edge
+  with a `width` ([#96](https://github.com/opsmill/infrahub-backstage/issues/96)). The cabling diagram uses it,
+  and `@xyflow/react` is no longer a direct dependency of `plugins/avd`.
+
+**Not adopted**:
+
+- **`infrahub:generators:await` with `definition`, `requireTask` and `trigger: false`**
+  ([#88](https://github.com/opsmill/infrahub-backstage/issues/88)). The action fails the step when a generator
+  fails. Backstage does not continue a run after a failed step, so the proposed change would not open, which
+  User Story 1, scenario 3, requires. `avd:generator:run` and `avd:generator:await-trigger`, with
+  `continueOnFailure`, stay. The user was asked and did not answer; keeping the custom actions was the
+  default.
+- **The `account` input** of `infrahub:branch:create`, `infrahub:node:upsert` and
+  `infrahub:proposedchange:create` ([#90](https://github.com/opsmill/infrahub-backstage/issues/90)). The
+  portal signs everyone in as `guest`, and no Infrahub account matches that user. The `backstage-portal`
+  account would also need the `OVERRIDE_CONTEXT` permission. Infrahub still records `backstage-portal` as the
+  author (R11).
+- **`infrahub.requestTimeoutSeconds`** ([#91](https://github.com/opsmill/infrahub-backstage/issues/91)). The
+  default of 60 seconds per request is kept.
+- **Catalog ingestion features** ([#13](https://github.com/opsmill/infrahub-backstage/issues/13),
+  [#56](https://github.com/opsmill/infrahub-backstage/issues/56)). The portal does not ingest Infrahub nodes
+  into the catalog.
+
+**Other effects**:
+
+- **Image smoke check.** In a dry run, `infrahub:node:assertabsent` reads Infrahub unless one of its filters
+  holds the placeholder `dry-run`, the value of an output from a step that did not run. The smoke check runs
+  the image without a network, so `scripts/smoke_portal.cjs` uses `dry-run` as the sample names, and the
+  single-node pickers' sample values have the ID `dry-run`.
+- **Branch creation.** The changelog states that `infrahub:branch:create` now waits for the branch creation
+  task for up to `timeout` seconds (default 300) and reports a refused branch in one sentence
+  ([#91](https://github.com/opsmill/infrahub-backstage/issues/91)). Test round 3 in R17 ran with version
+  0.1.0. Whether its result for stopped task workers changes with 0.2.1 is not known.

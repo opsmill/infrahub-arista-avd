@@ -93,6 +93,8 @@ new portal reaches parity.
   - `portal/plugins/avd/package.json`: `@xyflow/react` and `@opsmill/backstage-plugin-catalog-module-infrahub`.
   - `portal/plugins/scaffolder-backend-module-avd/package.json`:
     `@opsmill/backstage-plugin-infrahub-node@0.1.0` and `@opsmill/backstage-plugin-infrahub-common@0.1.0`.
+
+  The pins moved to `0.2.1`, and `@xyflow/react` was removed, in Phase 10 (T093, T100).
 - [X] T006 [P] Keep generated JavaScript files out of the Python tooling:
   - `portal/.gitignore`: `node_modules/`, `dist/`, `dist-types/`, `.yarn/*` except `.yarn/releases`, `*.sqlite`;
   - the `ignore:` list in `.yamllint.yml`: `portal/node_modules/` and `portal/**/dist/`;
@@ -246,11 +248,14 @@ Every user story needs these.
   - the `url` and `infrahubUrl` outputs use the external address;
   - a refused mutation;
   - a dry run.
+
+  Removed with the action in Phase 10 (T094).
 - [X] T026 Implement `avd:preflight:check` in
   `portal/plugins/scaffolder-backend-module-avd/src/actions/preflight.ts`, following
   [contracts/scaffolder-actions.md](./contracts/scaffolder-actions.md#avdpreflightcheck). Put the branch slug
   and validity rules in `portal/plugins/avd-common/src/branchName.ts`, with tests in
-  `portal/plugins/avd-common/src/branchName.test.ts`. The form fields reuse them (T037).
+  `portal/plugins/avd-common/src/branchName.test.ts`. The form fields reuse them (T037). The name checks
+  moved to `infrahub:node:assertabsent` steps in Phase 10 (T096).
 - [X] T027 Implement `avd:generator:run` in
   `portal/plugins/scaffolder-backend-module-avd/src/actions/generatorRun.ts`. Submit
   `CoreGeneratorDefinitionRun` with `wait_until_completion: false`, then poll `InfrahubTask(ids:)`.
@@ -258,7 +263,8 @@ Every user story needs these.
   `portal/plugins/scaffolder-backend-module-avd/src/actions/generatorAwaitTrigger.ts`. Poll
   `InfrahubTask(related_node__ids:, branch:)` and match the generator by workflow or title.
 - [X] T029 Implement `avd:proposedchange:open` in
-  `portal/plugins/scaffolder-backend-module-avd/src/actions/proposedChangeOpen.ts`.
+  `portal/plugins/scaffolder-backend-module-avd/src/actions/proposedChangeOpen.ts`. Replaced by the plugin
+  action `infrahub:proposedchange:create` in Phase 10 (T094).
 - [X] T030 Register the four actions in `portal/plugins/scaffolder-backend-module-avd/src/module.ts` with
   `createBackendModule({ pluginId: 'scaffolder', moduleId: 'avd' })`, and export the module from `src/index.ts`.
 - [X] T031 Find the Infrahub web interface path for a task on 1.12.5 (risk K-8). Set `taskUrl` in
@@ -396,6 +402,8 @@ generator that the trigger starts.
   - each label is `<rack> (<pod>)`;
   - the stored value is the rack ID;
   - an empty list states that no compute rack exists.
+
+  Removed with the field in Phase 10 (T098).
 - [X] T047 [P] [US3] Add a dry-run case for `portal/templates/add-server.yaml` to
   `portal/packages/backend/src/templates.test.ts`. Check that the `server` step sends
   `ComputePhysicalServerCreate`, not `Upsert`, with `member_of_groups` and `status: provisioning`.
@@ -405,7 +413,8 @@ generator that the trigger starts.
 - [X] T048 [US3] Implement `AvdComputeRackPicker` in
   `portal/plugins/scaffolder-module-avd/src/fields/AvdComputeRackPicker.tsx`. It sends the query
   `LocationRack(rack_type__value: "compute") { edges { node { id name { value } pod { node { name { value } } } } } }`
-  on the default branch, with a typed response, and is registered in `src/alpha.tsx`.
+  on the default branch, with a typed response, and is registered in `src/alpha.tsx`. Replaced by an
+  `InfrahubNodePicker` with `labelTemplate` in Phase 10 (T098).
 - [X] T049 [US3] Write `portal/templates/add-server.yaml`, following
   [contracts/templates.md](./contracts/templates.md#add-server):
   - **Parameters**: `name` (`AvdUniqueName`, `kind: ComputePhysicalServer`), `rack` (`AvdComputeRackPicker`),
@@ -413,6 +422,9 @@ generator that the trigger starts.
   - **Steps**: `names`, `group`, `check`, `branch`, `server`, `gen-cabling` (`avd:generator:await-trigger`
     with `appearTimeout: 120`) and `pc`.
   - **Outputs**: links to the server and to the proposed change.
+
+  The steps are now `free-name`, `check`, `branch`, `server`, `gen-cabling` and `pc` (Phase 10, T095 to
+  T098).
 - [X] T050 [US3] Run the "Add Server" row of the quickstart on the local stack. Record the measured time
   until the cabling task appears (risk K-3) in `specs/010-backstage-service-portal/research.md` under R6.
   Adjust `appearTimeout` if needed.
@@ -513,7 +525,7 @@ second item, and the quickstart row "Generate from a fabric's page".
   output with `InfrahubGraph`.
 - [X] T066 [P] [US5] Implement `portal/plugins/avd/src/fabric/CablingTab.tsx`, which draws `cablingLayout()`
   output with `@xyflow/react`. The diagram can be panned and zoomed, and a caption gives the device,
-  connection and link counts.
+  connection and link counts. The diagram is drawn with `InfrahubGraph` since Phase 10 (T100).
 - [X] T067 [P] [US5] Implement `portal/plugins/avd/src/fabric/SettingsTab.tsx` and
   `portal/plugins/avd/src/fabric/TenantsTab.tsx`. Their content is listed in User Story 5 and
   `4_Fabric_View.py:577-641`.
@@ -522,7 +534,8 @@ second item, and the quickstart row "Generate from a fabric's page".
   - the four tabs;
   - a "Generate" button that links to
     `/create/templates/default/generate-fabric?formData=<url-encoded {"fabric": id, "branch": suggested}>`,
-    where the suggested branch is `generate-<slug(fabric)>-<YYYYmmdd-HHMM>`.
+    where the suggested branch is `generate-<slug(fabric)>-<YYYYmmdd-HHMM>`. Since Phase 10 (T103),
+    `fabric` is `{ id, label }`.
 
   Also implement `portal/plugins/avd/src/fabric/FabricListPage.tsx`.
 - [X] T069 [US5] Register the pages with `PageBlueprint` in `portal/plugins/avd/src/alpha.tsx`:
@@ -532,7 +545,7 @@ second item, and the quickstart row "Generate from a fabric's page".
   [contracts/templates.md](./contracts/templates.md#generate-fabric). It has the parameters `fabric` and
   `branch` (`AvdBranchName` in free-text mode), and the steps `names`, `check`, `branch`, `gen-fabric` and
   `pc`. The output text states that triggers continue with the pod, rack, hostvar and structured config
-  generators.
+  generators. Phase 10 (T097) removed the `names` step.
 - [X] T071 [US5] Run quickstart step 4, second item, and the "Generate" row, for `Fabric-L3LS` and one
   `l2ls` fabric.
 
@@ -757,6 +770,7 @@ same time.
   - T034, T042, T047 and T062 are covered by `portal/packages/backend/src/templates.test.ts` (structure)
     and by the template dry runs in `scripts/smoke_portal.cjs`, instead of a dry-run test inside Jest;
   - T072 runs against the local Compose stack rather than a testcontainer stack.
+- Changed on 2026-12-15 with plugin release 0.2.1: see Phase 10.
 
 ## Notes
 
@@ -764,3 +778,73 @@ same time.
 - Commit after each task or logical group, using the git identity configured for the workspace.
 - `[P]` tasks touch different files. Tasks without `[P]` in the same story edit shared files, such as
   `src/alpha.tsx` and `templates.test.ts`, so run them in order.
+
+---
+
+## Phase 10: Plugin release 0.2.1
+
+**Purpose**: move the portal from the `@opsmill/backstage-plugin-*` packages 0.1.0 to 0.2.1
+([release v0.2.1](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.2.1),
+[changelog](https://github.com/opsmill/infrahub-backstage/blob/v0.2.1/CHANGELOG.md)), and use the plugin
+features that replace custom code. What was adopted and what was not, with the reasons, is in the 2026-12-15
+clarification in [spec.md](./spec.md#session-2026-12-15-plugin-release-021) and in
+[research R18](./research.md#r18-plugin-release-021). `infrahub:generators:await`, the `account` input,
+`infrahub.requestTimeoutSeconds` and the catalog ingestion features were not adopted, so no task covers them.
+
+- [X] T093 Pin every `@opsmill/backstage-plugin-*` package to exactly `0.2.1` in
+  `portal/packages/app/package.json`, `portal/packages/backend/package.json`,
+  `portal/plugins/avd/package.json`, `portal/plugins/scaffolder-module-avd/package.json` and
+  `portal/plugins/scaffolder-backend-module-avd/package.json`, and update `portal/yarn.lock`.
+- [X] T094 Open every proposed change with `infrahub:proposedchange:create` in the four templates
+  ([#87](https://github.com/opsmill/infrahub-backstage/issues/87)). Delete
+  `src/actions/proposedChangeOpen.ts` and its test from `portal/plugins/scaffolder-backend-module-avd/`, and
+  remove the action from `src/module.ts`. Add `CoreProposedChangeCreate` to
+  `infrahub.actions.allowedMutations` in `portal/app-config.yaml`.
+- [X] T095 [US3] Create the server in `portal/templates/add-server.yaml` with `infrahub:node:upsert` and
+  `mode: create` ([#89](https://github.com/opsmill/infrahub-backstage/issues/89)). Pass
+  `${{ steps.server.output.id }}` to `gen-cabling`, and use `${{ steps.server.output.url }}` for the
+  "View server" link.
+- [X] T096 Check names with `infrahub:node:assertabsent` steps before `avd:preflight:check`
+  ([#89](https://github.com/opsmill/infrahub-backstage/issues/89)): `free-name` in Create Tenant, Add Network
+  Segment and Add Server, and `free-vlan-id` and `free-vrf` (with `if: ${{ parameters.vrfName }}`) in Add
+  Network Segment. Remove the `checks` input, its existence query and its tests from
+  `src/actions/preflight.ts` and `src/actions/preflight.test.ts`, and the `check-vrf` step.
+- [X] T097 Make every single-node `InfrahubNodePicker` `type: object` with `defaultBranch: true` and
+  `storeLabel: true` ([#93](https://github.com/opsmill/infrahub-backstage/issues/93)). Send
+  `${{ parameters.<field>.id }}` to Infrahub and write `${{ parameters.<field>.label }}` into the
+  descriptions. Remove the `avd:nodes:labels` steps from Add Network Segment (`tenant-name`, `fabric-name`)
+  and Generate Fabric (`names`). In Create Tenant, set `defaultBranch: true` and `minItems: 1` on the fabrics
+  field, list it in `required`, and keep the `names` step
+  ([#92](https://github.com/opsmill/infrahub-backstage/issues/92)).
+- [X] T098 [US3] Replace `AvdComputeRackPicker` with an `InfrahubNodePicker` that sets
+  `kind: LocationRack`, `filters: { rack_type__value: compute }` and
+  `labelTemplate: '{name.value} ({pod.node.name.value})'`. Delete
+  `src/fields/AvdComputeRackPicker.tsx` and its test from `portal/plugins/scaffolder-module-avd/`, and remove
+  its registration from `src/alpha.tsx` and its export from `src/index.ts`.
+- [X] T099 [P] Make `AvdUniqueName` read the node ID from a scope field that stores `{ id, label }`
+  (`nodeIdOf` in `src/fields/AvdUniqueName.tsx`), with a test in `src/fields/AvdUniqueName.test.ts`.
+- [X] T100 [P] [US5] Draw the cabling diagram in `portal/plugins/avd/src/fabric/CablingTab.tsx` with
+  `InfrahubGraph`, using `position`, `colour` and the edge `width`
+  ([#96](https://github.com/opsmill/infrahub-backstage/issues/96)). Set the node width in `cablingLayout.ts`
+  to 200, the width `InfrahubGraph` draws. Remove `@xyflow/react` from `portal/plugins/avd/package.json`.
+- [X] T101 [P] [US4] List the branches in `portal/plugins/avd/src/components/BranchSelector.tsx` with
+  `useInfrahubBranches`, and call its `refetch` function each time the menu opens
+  ([#94](https://github.com/opsmill/infrahub-backstage/issues/94)). Update `BranchSelector.test.tsx`.
+- [X] T102 [P] Make `infrahubRead` in `portal/plugins/scaffolder-module-avd/src/infrahubFetch.ts` call
+  `queryInfrahub` ([#95](https://github.com/opsmill/infrahub-backstage/issues/95)), and keep its
+  `Cannot reach Infrahub` messages.
+- [X] T103 [P] [US5] Make `generateLink` in `portal/plugins/avd/src/fabric/FabricPage.tsx` fill in `fabric`
+  as `{ id, label }`, with a test in `src/fabric/generateLink.test.ts`.
+- [X] T104 Update `portal/packages/backend/src/templates.test.ts`: the known fields and actions, the step
+  order of each template, the mutations that `infrahub:node:upsert` and `infrahub:proposedchange:create` send,
+  and the rule that every single-node picker stores its label and that templates send its `id`.
+- [X] T105 Update `scripts/smoke_portal.cjs`: the expected actions, and sample values that use `dry-run` for
+  the names and for the IDs of the single-node pickers, so the `infrahub:node:assertabsent` steps do not read
+  Infrahub during the dry runs.
+- [X] T106 [US6] Update `tests/integration/test_portal_workflows.py`: pass picker values as `{ id, label }`,
+  and expect the `infrahub:node:assertabsent` message for a tenant name that already exists.
+- [X] T107 [P] Update `docs/docs/developer-guide/portal.md` for the plugin version, the step order of a
+  template, the node pickers, the cabling diagram, the branch selector, and the reasons for keeping the
+  custom generator actions.
+- [X] T108 [P] Update the spec files: the 2026-12-15 clarification in `spec.md`, research R18,
+  `plan.md`, `data-model.md`, `quickstart.md` and the three contracts.

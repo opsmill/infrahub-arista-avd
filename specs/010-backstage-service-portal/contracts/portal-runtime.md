@@ -10,8 +10,15 @@
 | `/fabrics/:fabric` | `@internal/backstage-plugin-avd` | Tabs: Design, Cabling, Settings, EVPN tenants, and a "Generate" link |
 
 Every page that reads Infrahub uses the branch chosen in the sidebar branch selector, except the
-open-proposed-changes widget, which always reads the default branch. The selector re-reads the branch list
-each time it opens (FR-011). Links to Infrahub use `infrahub.externalAddress`.
+open-proposed-changes widget, which always reads the default branch. The selector lists the branches from
+`useInfrahubBranches` and calls its `refetch` function each time its menu opens (FR-011). When the branch
+the browser remembers is not in the list, the selector selects the default branch. Links to Infrahub use
+`infrahub.externalAddress`.
+
+The Cabling tab draws the cabling diagram with `InfrahubGraph` from
+`@opsmill/backstage-plugin-catalog-module-infrahub`. Each device has the `position` that `cablingLayout.ts`
+computes and the `colour` of its row, and each connection has a `width` that grows with the number of links
+it merges.
 
 ## Form fields
 
@@ -19,14 +26,22 @@ These fields are provided by `@internal/backstage-plugin-scaffolder-module-avd`.
 
 | Field name | Purpose | `ui:options` |
 |---|---|---|
-| `AvdComputeRackPicker` | Choose a compute rack, shown as `<rack> (<pod>)` | none |
-| `AvdUniqueName` | Text input that checks that the name is not taken | `kind`, `attribute` (default `name`), `scopeField` (optional: another form field whose value adds a filter, for example `l2domain`) |
+| `AvdUniqueName` | Text or number input that checks that no node of a kind already has the value | `kind`; `attribute` (default `name`); `what`, for messages; optional `scopeField`, `scopeFilter` and `scopeLabel`, which limit the check to the node chosen in another field, for example the L2 domain of a VLAN ID |
 | `AvdBranchName` | Shows the derived branch name and checks it | `prefix`, `sourceField` |
 | `AvdCidr` | Text input that parses an IPv4 interface address in CIDR notation | none |
 
+`AvdUniqueName` reads the node ID from the scope field whether that field stores the ID itself or
+`{ id, label }`, as a picker with `storeLabel: true` does.
+
 Every lookup reads the default branch through the proxy endpoint `/api/proxy/infrahub/graphql/<default branch>`.
-The pickers in the templates read the `main` branch (`ui:options.branch: main`), because a template cannot read
-the configured default branch.
+The form fields send their queries with `queryInfrahub` from `@opsmill/backstage-plugin-catalog-module-infrahub`,
+and turn every error into a message that starts with `Cannot reach Infrahub`.
+
+The templates also use `InfrahubNodePicker` from `@opsmill/backstage-plugin-scaffolder-module-infrahub`. Every
+picker sets `ui:options.defaultBranch: true`, so it reads `infrahub.defaultBranch`. A picker that chooses one
+node also sets `storeLabel: true`, and the Add Server rack picker sets
+`filters: { rack_type__value: compute }` and `labelTemplate: '{name.value} ({pod.node.name.value})'`
+([templates.md](./templates.md#shared-step-pattern)).
 
 ## Configuration
 
@@ -47,7 +62,8 @@ Fixed settings in `app-config.production.yaml`:
 - `backend.database`: `better-sqlite3`, `:memory:`.
 - `proxy.endpoints./infrahub/graphql`: target `${INFRAHUB_ADDRESS}/graphql`, no credential header, allowed methods `POST`, and `credentials: require`, so the proxy refuses callers that have not signed in to the portal.
 - `catalog.locations`: `./catalog/org.yaml` and each file in `./templates/`.
-- `infrahub.actions.allowedMutations`: the mutations the templates send through `infrahub:graphql:execute` and `infrahub:branch:create`.
+- `infrahub.actions.allowedMutations`, set in `app-config.yaml`, which the image loads before `app-config.production.yaml`: the only mutations the `infrahub:*` actions may send. They are `BranchCreate`, `CoreProposedChangeCreate`, `EvpnTenantCreate`, `IpamVLANCreate`, `IpamVRFCreate`, `EvpnSviCreate` and `ComputePhysicalServerCreate`. The `avd:*` actions send `CoreGeneratorDefinitionRun` themselves.
+- `infrahub.requestTimeoutSeconds`: not set, so each request to Infrahub has the default limit of 60 seconds.
 - `infrahub.catalog`: not set. The Infrahub entity provider is not installed.
 
 ## Compose service

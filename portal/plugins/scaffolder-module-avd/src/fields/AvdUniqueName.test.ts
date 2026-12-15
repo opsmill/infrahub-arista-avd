@@ -1,4 +1,4 @@
-import { uniquenessProblem, uniquenessQuery } from './AvdUniqueName';
+import { nodeIdOf, uniquenessProblem, uniquenessQuery } from './AvdUniqueName';
 import { fakeApis } from './testApis';
 
 const tenant = { kind: 'EvpnTenant', what: 'Tenant' };
@@ -34,6 +34,22 @@ describe('AvdUniqueName', () => {
     expect(
       await uniquenessProblem(apis, vlanId, 100, { l2domain: 'l2-1' }),
     ).toBe('VLAN ID "100" already exists in the chosen L2 domain.');
+  });
+
+  it('reads the scope node from a picker value that stores its label', async () => {
+    const vlanId = {
+      kind: 'IpamVLAN',
+      attribute: 'vlan_id',
+      scopeField: 'l2domain',
+      scopeFilter: 'l2domain__ids',
+    };
+    const { apis, sent } = fakeApis(() => ({ IpamVLAN: { count: 0 } }));
+    await uniquenessProblem(apis, vlanId, 100, {
+      l2domain: { id: 'l2-1', label: 'default' },
+    });
+    expect(sent[0].query).toContain('l2domain__ids: ["l2-1"]');
+    expect(nodeIdOf({ label: 'no id' })).toBeUndefined();
+    expect(nodeIdOf('')).toBeUndefined();
   });
 
   it('does not check an empty value', async () => {

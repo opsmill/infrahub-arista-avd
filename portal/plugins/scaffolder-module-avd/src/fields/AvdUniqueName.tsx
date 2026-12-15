@@ -72,6 +72,21 @@ export function uniquenessQuery(
 }
 
 /**
+ * The node ID an `InfrahubNodePicker` field stores: the ID itself, or
+ * `{ id, label }` with `storeLabel: true`.
+ */
+export function nodeIdOf(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    return value || undefined;
+  }
+  if (value && typeof value === 'object' && 'id' in value) {
+    const id = (value as { id: unknown }).id;
+    return typeof id === 'string' && id ? id : undefined;
+  }
+  return undefined;
+}
+
+/**
  * Checks that the value is free. Shared by the field's validator and its
  * tests, which pass a fake API holder.
  */
@@ -84,8 +99,7 @@ export async function uniquenessProblem(
   if (value === undefined || value === '') {
     return undefined;
   }
-  const scopeValue = options.scopeField ? formData[options.scopeField] : undefined;
-  const scopeId = typeof scopeValue === 'string' ? scopeValue : undefined;
+  const scopeId = options.scopeField ? nodeIdOf(formData[options.scopeField]) : undefined;
   const query = uniquenessQuery(options, value, scopeId);
   try {
     const data = await infrahubRead<Record<string, { count: number }>>(apis, query);

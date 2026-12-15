@@ -31,7 +31,7 @@
     "@backstage/plugin-proxy-backend": "^0.6.20",
     "@backstage/plugin-scaffolder-backend": "^4.3.0",
     "@internal/backstage-plugin-scaffolder-backend-module-avd": "^0.1.0",
-    "@opsmill/backstage-plugin-scaffolder-backend-module-infrahub": "0.1.0",
+    "@opsmill/backstage-plugin-scaffolder-backend-module-infrahub": "0.2.1",
     "app": "link:../app",
     "better-sqlite3": "^12.0.0",
     "node-gyp": "^10.0.0"

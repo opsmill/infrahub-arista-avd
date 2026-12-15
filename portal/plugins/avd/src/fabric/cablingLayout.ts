@@ -11,7 +11,8 @@ export type Cable = {
 
 const KNOWN_ROLES = new Set(DEVICE_ROLES.map(item => item.role));
 
-const NODE_WIDTH = 140;
+/** The width InfrahubGraph draws each node with. */
+const NODE_WIDTH = 200;
 const NODE_GAP = 30;
 const ROW_HEIGHT = 160;
 

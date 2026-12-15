@@ -4,42 +4,47 @@
 // 1. Signs in as guest.
 // 2. Checks that the avd:* and infrahub:* scaffolder actions are registered.
 // 3. Dry-runs every template in ./templates with sample values. Dry runs send
-//    nothing to Infrahub, so the container needs no network.
+//    nothing to Infrahub, so the container needs no network. The names are
+//    "dry-run", the placeholder for a value from a step that did not run, so
+//    that the infrahub:node:assertabsent steps do not read Infrahub either.
 const fs = require('node:fs');
 const path = require('node:path');
 const yaml = require('yaml');
 
 const base = 'http://127.0.0.1:7007';
 
+const DRY_RUN = 'dry-run';
+const node = label => ({ id: DRY_RUN, label });
+
 const SAMPLE_VALUES = {
   'create-tenant': {
-    name: 'smoke-tenant',
+    name: DRY_RUN,
     macVrfVniBase: 20000,
     fabrics: [{ id: 'fabric-id' }],
     branch: 'add-tenant-smoke-tenant',
     reuseBranch: false,
   },
   'add-network-segment': {
-    name: 'smoke-segment',
-    tenant: 'tenant-id',
-    l2domain: 'l2domain-id',
+    name: DRY_RUN,
+    tenant: node('smoke-tenant'),
+    l2domain: node('smoke-l2domain'),
     vlanId: 100,
     gateway: '10.1.1.1/24',
-    vrfName: 'smoke-vrf',
+    vrfName: DRY_RUN,
     vrfVni: 100,
-    fabric: 'fabric-id',
+    fabric: node('smoke-fabric'),
     branch: 'add-segment-smoke-segment',
     reuseBranch: false,
   },
   'add-server': {
-    name: 'smoke-server',
-    rack: 'rack-id',
-    template: 'template-id',
+    name: DRY_RUN,
+    rack: node('smoke-rack (smoke-pod)'),
+    template: node('smoke-template'),
     branch: 'add-server-smoke-server',
     reuseBranch: false,
   },
   'generate-fabric': {
-    fabric: 'fabric-id',
+    fabric: node('smoke-fabric'),
     branch: 'generate-smoke-20261210-1200',
     reuseBranch: false,
   },
@@ -49,10 +54,12 @@ const EXPECTED_ACTIONS = [
   'avd:preflight:check',
   'avd:generator:run',
   'avd:generator:await-trigger',
-  'avd:proposedchange:open',
   'avd:nodes:labels',
   'infrahub:branch:create',
   'infrahub:graphql:execute',
+  'infrahub:node:assertabsent',
+  'infrahub:node:upsert',
+  'infrahub:proposedchange:create',
 ];
 
 async function main() {

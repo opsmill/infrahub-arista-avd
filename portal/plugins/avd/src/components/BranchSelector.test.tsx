@@ -1,59 +1,50 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { BranchSelector, sortBranches } from './BranchSelector';
+import { BranchSelector } from './BranchSelector';
 
-const mockQuery = jest.fn();
+const mockRefetch = jest.fn();
 const mockSetBranch = jest.fn();
 let mockBranches: { name: string; is_default: boolean }[] = [];
 let mockBranch = 'main';
 
 jest.mock('@opsmill/backstage-plugin-catalog-module-infrahub', () => ({
   useInfrahubBranch: () => ({ branch: mockBranch, setBranch: mockSetBranch }),
-  useInfrahubInstances: () => [{ instance: 'local', defaultBranch: 'main' }],
   setInfrahubBranch: (branch: string) => mockSetBranch(branch),
-  useInfrahubQuery: (...args: unknown[]) => {
-    mockQuery(...args);
-    return { data: { Branch: mockBranches }, loading: false };
-  },
+  useInfrahubBranches: () => ({
+    branches: mockBranches,
+    defaultBranch: 'main',
+    loading: false,
+    error: undefined,
+    refetch: mockRefetch,
+  }),
 }));
-
-describe('sortBranches', () => {
-  it('puts the default branch first and sorts the others', () => {
-    expect(
-      sortBranches({
-        Branch: [
-          { name: 'zeta', is_default: false },
-          { name: 'main', is_default: true },
-          { name: 'add-tenant-blue', is_default: false },
-        ],
-      }),
-    ).toEqual(['main', 'add-tenant-blue', 'zeta']);
-  });
-});
 
 describe('BranchSelector', () => {
   beforeEach(() => {
-    mockQuery.mockClear();
+    mockRefetch.mockClear();
     mockSetBranch.mockClear();
     mockBranches = [{ name: 'main', is_default: true }];
     mockBranch = 'main';
   });
 
   it('reads the branch list again each time it opens', () => {
-    const { rerender } = render(<BranchSelector />);
-    const firstDeps = mockQuery.mock.calls.at(-1)![2];
-    // A request creates a branch after the first read.
+    render(<BranchSelector />);
+    expect(mockRefetch).not.toHaveBeenCalled();
+    fireEvent.mouseDown(screen.getByRole('button'));
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists the branches in the order the plugin gives them', () => {
     mockBranches = [
       { name: 'main', is_default: true },
       { name: 'add-tenant-blue', is_default: false },
+      { name: 'zeta', is_default: false },
     ];
+    render(<BranchSelector />);
     fireEvent.mouseDown(screen.getByRole('button'));
-    rerender(<BranchSelector />);
-    const lastDeps = mockQuery.mock.calls.at(-1)![2];
-    expect(lastDeps).not.toEqual(firstDeps);
-    // The list is read on the default branch, not the selected one.
-    expect(mockQuery.mock.calls.at(-1)![4]).toBe('main');
-    const listbox = screen.getByRole('listbox');
-    expect(within(listbox).getByText('add-tenant-blue')).toBeTruthy();
+    const options = within(screen.getByRole('listbox'))
+      .getAllByRole('option')
+      .map(option => option.textContent);
+    expect(options).toEqual(['main', 'add-tenant-blue', 'zeta']);
   });
 
   it('goes back to the default branch when the remembered branch no longer exists', () => {
@@ -61,6 +52,13 @@ describe('BranchSelector', () => {
     mockBranches = [{ name: 'main', is_default: true }];
     render(<BranchSelector />);
     expect(mockSetBranch).toHaveBeenCalledWith('main');
+  });
+
+  it('keeps the remembered branch while the list has not loaded', () => {
+    mockBranch = 'add-tenant-blue';
+    mockBranches = [];
+    render(<BranchSelector />);
+    expect(mockSetBranch).not.toHaveBeenCalled();
   });
 
   it('keeps a remembered branch that still exists', () => {

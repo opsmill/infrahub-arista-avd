@@ -33,7 +33,8 @@ import { DesignTab, SettingsTab, TenantsTab } from './Tabs';
 /** Where "Generate" goes: the Generate Fabric template, with the form filled in. */
 export function generateLink(fabricId: string, fabricName: string, at: Date): string {
   const formData = JSON.stringify({
-    fabric: fabricId,
+    // The fabric picker stores the fabric with its label (storeLabel).
+    fabric: { id: fabricId, label: fabricName },
     branch: suggestGenerateBranch(fabricName, at),
   });
   return `/create/templates/default/generate-fabric?formData=${encodeURIComponent(formData)}`;

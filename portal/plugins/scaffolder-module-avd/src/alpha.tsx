@@ -52,21 +52,6 @@ export const avdCidrField = FormFieldBlueprint.make({
   },
 });
 
-/** Chooses a compute rack, shown with its pod. */
-export const avdComputeRackPickerField = FormFieldBlueprint.make({
-  name: 'avd-compute-rack-picker',
-  params: {
-    field: () =>
-      import('./fields/AvdComputeRackPicker').then(m =>
-        createFormField({
-          name: 'AvdComputeRackPicker',
-          component: m.AvdComputeRackPicker,
-          schema: m.AvdComputeRackPickerFieldSchema,
-        }),
-      ),
-  },
-});
-
 /**
  * The Arista AVD form fields, as a module of the scaffolder plugin.
  *
@@ -78,7 +63,6 @@ export const avdScaffolderModule = createFrontendModule({
     avdUniqueNameField,
     avdBranchNameField,
     avdCidrField,
-    avdComputeRackPickerField,
   ],
 });
 

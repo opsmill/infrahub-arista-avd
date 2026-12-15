@@ -1,6 +1,8 @@
 # Implementation Plan: Add a Backstage portal next to the Streamlit service portal
 
 > **Update 2026-12-14**: the Streamlit portal is kept, and the Backstage portal runs next to it. The removal of Streamlit described here was reverted; see the 2026-12-14 clarification in [spec.md](./spec.md#session-2026-12-14-after-the-first-pull-request).
+>
+> **Update 2026-12-15**: the portal uses the plugin packages at version 0.2.1. The plugin actions now open the proposed change and check names before writing, and the plugin's node picker replaces the custom rack field. See the 2026-12-15 clarification in [spec.md](./spec.md#session-2026-12-15-plugin-release-021) and [research R18](./research.md#r18-plugin-release-021).
 
 **Branch**: `010-backstage-service-portal` | **Date**: 2026-12-10 | **Spec**: [spec.md](./spec.md)
 
@@ -21,15 +23,17 @@ The new portal offers the same five functions:
 - **The dashboard** becomes the portal home page.
 - **The fabric view** keeps its design diagram, cabling diagram and "Generate" action.
 
-The portal uses the `@opsmill/backstage-plugin-*` packages from npm at version `0.1.0`. What they do not
-cover is built in this repository:
+The portal uses the `@opsmill/backstage-plugin-*` packages from npm at version `0.2.1` (`0.1.0` until
+2026-12-15). What they do not cover is built in this repository:
 
-- running a generator by name and waiting for it;
+- running a generator by name and waiting for it, without stopping the run when the generator fails;
 - failing when an expected generator did not run;
-- checking requests before writing;
-- opening a proposed change without permission on `main`;
-- the rack field;
+- checking the branch name and the gateway address before writing, and checking names in the form;
 - the AVD pages.
+
+With version 0.1.0, this repository also built the action that opens a proposed change without permission
+on `main`, the backend check for existing names, and the rack field. Version 0.2.1 provides them
+([research R18](./research.md#r18-plugin-release-021)).
 
 Users sign in as guest. Writes use one Infrahub service account that cannot change `main`.
 
@@ -47,8 +51,8 @@ Node 24 and TypeScript, which the constitution does not allow today.
 
 - Backstage 1.57.x, with the new frontend and backend systems.
 - `@opsmill/backstage-plugin-{catalog-module,home-module,scaffolder-module,scaffolder-backend-module}-infrahub`
-  and `@opsmill/backstage-plugin-{infrahub-node,infrahub-common}` at exactly `0.1.0`.
-- `@backstage/plugin-home`, `@backstage/plugin-scaffolder` and `@xyflow/react`.
+  and `@opsmill/backstage-plugin-{infrahub-node,infrahub-common}` at exactly `0.2.1`.
+- `@backstage/plugin-home` and `@backstage/plugin-scaffolder`.
 - `infrahub-sdk` for the account task (already a development dependency).
 
 **Storage**:
@@ -81,14 +85,17 @@ existing Infrahub solution repository.
 **Constraints**:
 
 - Infrahub 1.12.5.
-- Every plugin request times out at 60 seconds, so long operations are polled.
+- Every plugin request times out at 60 seconds, so long operations are polled. The portal does not set
+  `infrahub.requestTimeoutSeconds`, which version 0.2.0 added.
 - The browser's Infrahub access must not be able to write (FR-021).
 - The service account must not be able to change `main` (FR-022).
 - The repository is public, so every build input must be public. The npm packages are public.
 
 **Scale/Scope**:
 
-- 4 templates, 4 custom actions, 4 form fields, 4 home widgets, 2 pages.
+- 4 templates, 4 custom actions (`avd:preflight:check`, `avd:generator:run`, `avd:generator:await-trigger`
+  and `avd:nodes:labels`), 3 form fields (`AvdUniqueName`, `AvdBranchName` and `AvdCidr`), 4 home widgets,
+  2 pages.
 - About 30 Streamlit-related files removed or edited (inventory in [research R15](./research.md#r15-removal-of-streamlit)).
 - Demo scale: one to six fabrics and one user at a time.
 
@@ -219,7 +226,9 @@ These phases are inputs to `/speckit-tasks`. They follow the spec's story priori
 3. **User Story 1: Create Tenant**. The form fields `AvdUniqueName`, `AvdBranchName` and `AvdCidr`, and the
    `create-tenant` template.
 4. **User Story 2: Add Network Segment**.
-5. **User Story 3: Add Server**. `AvdComputeRackPicker` and the `add-server` template.
+5. **User Story 3: Add Server**. `AvdComputeRackPicker` and the `add-server` template. Since plugin
+   release 0.2.1, the rack field is an `InfrahubNodePicker` with `labelTemplate`, and `AvdComputeRackPicker`
+   is removed ([research R18](./research.md#r18-plugin-release-021)).
 6. **User Story 4: home page**. The widgets and the refreshing branch selector.
 7. **User Story 5: fabric view**. The pages, both diagrams and the `generate-fabric` template.
 8. **User Story 6: removal and shipping**:

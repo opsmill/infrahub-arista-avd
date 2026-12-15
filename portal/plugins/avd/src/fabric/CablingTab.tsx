@@ -2,16 +2,11 @@ import { useMemo } from 'react';
 import { Progress, WarningPanel } from '@backstage/core-components';
 import Box from '@material-ui/core/Box';
 import Typography from '@material-ui/core/Typography';
-import { useTheme } from '@material-ui/core/styles';
 import {
-  Background,
-  Controls,
-  Edge,
-  Node,
-  ReactFlow,
-  ReactFlowProvider,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+  GraphEdge,
+  GraphNode,
+  InfrahubGraph,
+} from '@opsmill/backstage-plugin-catalog-module-infrahub';
 import { cablingLayout } from './cablingLayout';
 import { useCabling } from './useCabling';
 
@@ -21,7 +16,6 @@ const ROW_COLOURS = ['#7c3aed', '#059669', '#d97706', '#6b7280', '#374151'];
 /** The physical cabling of one fabric: devices in rows by role, cables between them. */
 export function CablingTab(props: { fabric: string; branch: string }) {
   const { fabric, branch } = props;
-  const theme = useTheme();
   const state = useCabling(fabric, branch);
   const layout = useMemo(
     () => (state.cables ? cablingLayout(state.cables) : undefined),
@@ -48,28 +42,21 @@ export function CablingTab(props: { fabric: string; branch: string }) {
     );
   }
 
-  const nodes: Node[] = layout.nodes.map(node => ({
+  // Each device at its place in the row of its role, with the row's colour
+  // and the role above its name.
+  const nodes: GraphNode[] = layout.nodes.map(node => ({
     id: node.id,
+    kind: node.role,
+    label: node.label,
+    depth: node.row,
     position: { x: node.x, y: node.y },
-    data: { label: `${node.label}\n${node.role}` },
-    draggable: false,
-    connectable: false,
-    style: {
-      background: ROW_COLOURS[node.row] ?? ROW_COLOURS[ROW_COLOURS.length - 1],
-      color: '#fff',
-      fontSize: 11,
-      width: 140,
-      whiteSpace: 'pre-line',
-      border: 'none',
-      borderRadius: 6,
-    },
+    colour: ROW_COLOURS[node.row] ?? ROW_COLOURS[ROW_COLOURS.length - 1],
   }));
-  const edges: Edge[] = layout.edges.map(edge => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
+  const edges: GraphEdge[] = layout.edges.map(edge => ({
+    from: edge.source,
+    to: edge.target,
     label: edge.label || undefined,
-    style: { strokeWidth: edge.width, stroke: theme.palette.text.secondary },
+    width: edge.width,
   }));
 
   return (
@@ -84,21 +71,8 @@ export function CablingTab(props: { fabric: string; branch: string }) {
         {layout.nodes.length} devices, {layout.edges.length} connections (
         {layout.cableCount} links)
       </Typography>
-      <Box height={700} border={1} borderColor="divider" borderRadius={4}>
-        <ReactFlowProvider>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            fitView
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-        </ReactFlowProvider>
+      <Box border={1} borderColor="divider" borderRadius={4}>
+        <InfrahubGraph nodes={nodes} edges={edges} height={700} direction="rows" />
       </Box>
     </Box>
   );

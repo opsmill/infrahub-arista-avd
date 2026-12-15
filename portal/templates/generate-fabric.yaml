@@ -22,11 +22,21 @@ spec:
       properties:
         fabric:
           title: Fabric
-          type: string
+          type: object
           ui:field: InfrahubNodePicker
           ui:options:
             kind: NetworkFabric
-            branch: main
+            defaultBranch: true
+            storeLabel: true
+          properties:
+            id:
+              type: string
+              ui:backstage:
+                review:
+                  show: false
+            label:
+              title: Fabric
+              type: string
         branch:
           title: Branch
           description: For example generate-fabric-l3ls-20261210-1405
@@ -38,15 +48,8 @@ spec:
           default: false
 
   steps:
-    - id: names
-      name: Read the fabric name
-      action: avd:nodes:labels
-      input:
-        kind: NetworkFabric
-        nodes: ${{ parameters.fabric }}
-
     - id: check
-      name: Check the request
+      name: Check the branch
       action: avd:preflight:check
       input:
         branch: ${{ parameters.branch }}
@@ -59,7 +62,7 @@ spec:
         name: ${{ parameters.branch }}
         description: >-
           Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
-          through the portal: generate fabric ${{ steps.names.output.labels }}.
+          through the portal: generate fabric ${{ parameters.fabric.label }}.
         reuseExisting: ${{ parameters.reuseBranch }}
 
     - id: gen-fabric
@@ -69,17 +72,17 @@ spec:
         branch: ${{ steps.branch.output.name }}
         generator: generate-fabric
         nodes:
-          - ${{ parameters.fabric }}
+          - ${{ parameters.fabric.id }}
         continueOnFailure: true
 
     - id: pc
       name: Open the proposed change
-      action: avd:proposedchange:open
+      action: infrahub:proposedchange:create
       input:
         sourceBranch: ${{ steps.branch.output.name }}
-        name: 'Generate fabric: ${{ steps.names.output.labels }}'
+        name: 'Generate fabric: ${{ parameters.fabric.label }}'
         description: >-
-          Regenerate fabric ${{ steps.names.output.labels }}. Requested by
+          Regenerate fabric ${{ parameters.fabric.label }}. Requested by
           ${{ user.entity.spec.profile.displayName or user.ref }} through the
           portal.
 

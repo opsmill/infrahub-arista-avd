@@ -4,6 +4,5 @@
  *
  * @packageDocumentation
  */
-export { uniquenessProblem, uniquenessQuery } from './fields/AvdUniqueName';
+export { nodeIdOf, uniquenessProblem, uniquenessQuery } from './fields/AvdUniqueName';
 export { branchProblem } from './fields/AvdBranchName';
-export { rackOptions } from './fields/AvdComputeRackPicker';

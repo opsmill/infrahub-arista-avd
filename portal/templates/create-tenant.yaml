@@ -16,9 +16,7 @@ spec:
   type: service
   parameters:
     - title: Tenant
-      # fabrics is checked by the names step (atLeast: 1): the multi-select
-      # picker marks its text input required, which the browser then blocks.
-      required: [name, macVrfVniBase, branch]
+      required: [name, macVrfVniBase, fabrics, branch]
       properties:
         name:
           title: Tenant name
@@ -38,10 +36,11 @@ spec:
           title: Target fabrics
           description: At least one
           type: array
+          minItems: 1
           ui:field: InfrahubNodePicker
           ui:options:
             kind: NetworkFabric
-            branch: main
+            defaultBranch: true
         branch:
           title: Branch
           description: Derived from the tenant name
@@ -62,21 +61,25 @@ spec:
       input:
         kind: NetworkFabric
         nodes: ${{ parameters.fabrics }}
-        # minItems on the form field would pad the list with an empty entry.
+        # The form checks minItems; this check also refuses a run started
+        # without the form.
         atLeast: 1
         what: fabric
 
+    - id: free-name
+      name: Check that the tenant name is free
+      action: infrahub:node:assertabsent
+      input:
+        kind: EvpnTenant
+        filters:
+          name__value: ${{ parameters.name }}
+
     - id: check
-      name: Check the request
+      name: Check the branch
       action: avd:preflight:check
       input:
         branch: ${{ parameters.branch }}
         reuseBranch: ${{ parameters.reuseBranch }}
-        checks:
-          - kind: EvpnTenant
-            filters:
-              name__value: ${{ parameters.name }}
-            label: tenant "${{ parameters.name }}"
 
     - id: branch
       name: Create the branch
@@ -123,7 +126,7 @@ spec:
 
     - id: pc
       name: Open the proposed change
-      action: avd:proposedchange:open
+      action: infrahub:proposedchange:create
       input:
         sourceBranch: ${{ steps.branch.output.name }}
         name: 'Add tenant: ${{ parameters.name }}'

@@ -30,8 +30,8 @@ Open the template list at `/create`, for example `http://localhost:7007/create`,
 | Field | What to enter | Checked in the form |
 |---|---|---|
 | **Server name** | The server's host name, for example `compute-pod-a2-3-1`. Required. | No `ComputePhysicalServer` with this name exists on the default branch. |
-| **Rack** | A compute rack, shown as `<rack> (<pod>)`. Only racks with `rack_type` set to `compute` are listed. Required. | Chosen from the racks on the default branch. If there is none, the field shows `No compute rack exists. Generate a fabric with compute racks first.` |
-| **Server template** | A `TemplateComputePhysicalServer`. The template sets the server's role and interfaces. Required. | Chosen from the templates on `main`. |
+| **Rack** | A compute rack, shown as `<rack> (<pod>)`. Only racks with `rack_type` set to `compute` are listed. Required. | Chosen from the racks on the default branch. If the list is empty, generate a fabric with compute racks first. |
+| **Server template** | A `TemplateComputePhysicalServer`. The template sets the server's role and interfaces. Required. | Chosen from the templates on the default branch. |
 | **Branch** | Filled in from the server name as `add-server-<server name>`, and read-only. | The name is a valid branch name, and the branch does not exist unless you tick **Reuse the branch if it exists**. |
 | **Reuse the branch if it exists** | Off by default. | Not applicable. |
 
@@ -45,13 +45,14 @@ By default, the portal refuses a branch name that already exists. Tick **Reuse t
 
 ### Run the request
 
-On the review step, check the values and select **Create**. The portal shows each step of the run and its log.
+On the review step, check the values and select **Create**. The review step shows the rack and the server template by name. The portal shows each step of the run and its log.
 
-1. **Check the request**: the portal repeats the checks before it writes anything. It checks the branch name and whether the branch exists, and the server name. If a check fails, the run stops with one message that lists every conflict, for example `Cannot create the request: server "compute-pod-a2-3-1" already exists.` Nothing is written to Infrahub.
-2. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: add server compute-pod-a2-3-1.`
-3. **Create the server**: a `ComputePhysicalServer` created from the template, in the chosen rack, with status `provisioning`, and as a member of the `servers` group.
-4. **Wait for the server cabling generator**: creating the server starts `generate-server-cabling` on the branch through a trigger. The portal waits up to 120 seconds for this run to start, then up to 900 seconds for it to finish.
-5. **Open the proposed change**: from the branch to the default branch, named `Add server: <server name>`. The description names the server and the portal user.
+1. **Check that the server name is free**: the portal checks again that no server with this name exists on the default branch. If one exists, the run stops with a message such as `infrahub:node:assertabsent: 1 ComputePhysicalServer node matches name__value "compute-pod-a2-3-1" on branch main: compute-pod-a2-3-1`. Nothing is written to Infrahub.
+2. **Check the branch**: the portal checks the branch name, and that the branch does not exist unless you ticked **Reuse the branch if it exists**. If a check fails, the run stops with a message that starts with `Cannot create the request:`. Nothing is written to Infrahub.
+3. **Create the branch**: the branch description names the portal user and the rack, for example `Requested by Guest through the portal: add server compute-pod-a2-3-1 to rack <rack> (<pod>).`
+4. **Create the server**: a `ComputePhysicalServer` created from the template, in the chosen rack, with status `provisioning`, and as a member of the `servers` group.
+5. **Wait for the server cabling generator**: creating the server starts `generate-server-cabling` on the branch through a trigger. The portal waits up to 120 seconds for this run to start, then up to 900 seconds for it to finish.
+6. **Open the proposed change**: from the branch to the default branch, named `Add server: <server name>`. The description names the server, its template, its rack and the portal user.
 
 If a step fails after the branch exists, the run stops at that step and its message names what failed. The branch and the server stay in Infrahub, which does not roll them back. Inspect the branch in Infrahub, and delete it before you run the form again with the same server name.
 

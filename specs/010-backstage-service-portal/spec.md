@@ -51,6 +51,10 @@ a Backstage application, a sign-in setup or a container image. It has no templat
 this repository uses, and it is tested only against Infrahub 1.10.6, while this repository runs
 Infrahub 1.12.5.
 
+Since 2026-12-15, the portal uses [release v0.2.1](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.2.1)
+of the plugin packages. The changes it brings, and which of them the portal uses, are in the 2026-12-15
+clarification below and in [research R18](./research.md#r18-plugin-release-021).
+
 ## Clarifications
 
 ### Session 2026-12-10
@@ -68,6 +72,24 @@ Infrahub 1.12.5.
 ### Session 2026-12-14 (after the first pull request)
 
 - Q: Is the Streamlit portal removed? → A: No. The Streamlit portal stays, and the Backstage portal runs next to it. This replaces the removal in FR-035, User Story 6 and SC-005. The public sandbox keeps serving the Streamlit portal (FR-032).
+
+### Session 2026-12-15 (plugin release 0.2.1)
+
+- Q: Which version of the `@opsmill/backstage-plugin-*` packages does the portal use? → A: Version 0.2.1, pinned exactly, in every package of the portal ([release v0.2.1](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.2.1), [changelog](https://github.com/opsmill/infrahub-backstage/blob/v0.2.1/CHANGELOG.md)). Version 0.2.0 was not published to npm; 0.2.1 is the first published version with the 0.2.0 changes. This replaces version 0.1.0 (FR-033).
+- Q: Which plugin changes does the portal use? → A:
+  - The plugin action `infrahub:proposedchange:create` opens every proposed change. It sends its mutation to the source branch, so the `backstage-portal` account needs no permission on the default branch ([#87](https://github.com/opsmill/infrahub-backstage/issues/87)). The custom action `avd:proposedchange:open` was removed, and `CoreProposedChangeCreate` was added to the allowed mutations.
+  - Add Server creates the server with `infrahub:node:upsert` and `mode: create`, which sends `ComputePhysicalServerCreate` ([#89](https://github.com/opsmill/infrahub-backstage/issues/89)).
+  - One `infrahub:node:assertabsent` step per name that must not exist yet runs before `avd:preflight:check` ([#89](https://github.com/opsmill/infrahub-backstage/issues/89)). Each step fails on its own, with the plugin's message, for example `infrahub:node:assertabsent: 1 EvpnTenant node matches name__value "blue" on branch main: blue`. `avd:preflight:check` lost its `checks` input. It checks only the branch name, whether the branch exists (unless the requester ticks "Reuse the branch if it exists"), and the `cidr` values.
+  - Each `InfrahubNodePicker` that chooses one node stores `{ id, label }` (`type: object`, `storeLabel: true`) and reads the configured default branch (`defaultBranch: true`) ([#93](https://github.com/opsmill/infrahub-backstage/issues/93)). The review step shows the label. The templates send the `id` to Infrahub and write the `label` into the descriptions, so the `avd:nodes:labels` steps in Add Network Segment and Generate Fabric were removed. Create Tenant keeps `avd:nodes:labels` for its multi-select fabrics field, because `storeLabel` does not apply to a field with `type: array`.
+  - The Add Server rack field is an `InfrahubNodePicker` that lists only compute racks (`filters: { rack_type__value: compute }`) and shows each rack with its pod (`labelTemplate: '{name.value} ({pod.node.name.value})'`). The custom field `AvdComputeRackPicker` was removed.
+  - The Create Tenant fabrics field sets `minItems: 1` and is listed in `required` ([#92](https://github.com/opsmill/infrahub-backstage/issues/92)).
+  - The cabling diagram is drawn with the plugin's `InfrahubGraph`, which places each device at a given `position`, with the `colour` of its row, and draws each connection with a `width` ([#96](https://github.com/opsmill/infrahub-backstage/issues/96)). The direct dependency on `@xyflow/react` was removed.
+  - The sidebar branch selector lists the branches with `useInfrahubBranches` and reads the list again each time it opens ([#94](https://github.com/opsmill/infrahub-backstage/issues/94)). The form fields query Infrahub with `queryInfrahub` ([#95](https://github.com/opsmill/infrahub-backstage/issues/95)).
+- Q: Which plugin changes does the portal not use, and why? → A:
+  - `infrahub:generators:await` with `definition`, `requireTask` and `trigger: false` ([#88](https://github.com/opsmill/infrahub-backstage/issues/88)). It fails the step when a generator fails. Backstage does not continue a run after a failed step, so the proposed change would not open (User Story 1, scenario 3). The custom actions `avd:generator:run` and `avd:generator:await-trigger`, with `continueOnFailure`, stay. The user was asked and did not answer; keeping the custom actions was the default.
+  - The `account` input of the write actions ([#90](https://github.com/opsmill/infrahub-backstage/issues/90)). The portal signs everyone in as `guest`, and no Infrahub account matches that user. The `backstage-portal` account would also need the `OVERRIDE_CONTEXT` permission.
+  - `infrahub.requestTimeoutSeconds` ([#91](https://github.com/opsmill/infrahub-backstage/issues/91)). The portal keeps the default of 60 seconds per request.
+  - The catalog ingestion features ([#13](https://github.com/opsmill/infrahub-backstage/issues/13), [#56](https://github.com/opsmill/infrahub-backstage/issues/56)). The portal does not ingest Infrahub nodes into the catalog.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -244,7 +266,7 @@ Streamlit image. The public sandbox keeps serving the Streamlit portal.
 - **FR-031**: CI MUST build, smoke-test and publish a portal image in addition to the Streamlit image.
 - **FR-032**: The public sandbox MUST keep serving the Streamlit portal. Serving the Backstage portal there is deferred until the way the sandbox passes the portal's Infrahub token is decided.
 - **FR-033**: The Backstage application, its software templates and its AVD-specific pages MUST live in this repository. The application MUST depend on the infrahub-backstage plugins as published npm packages at pinned exact versions, not on copies of their code.
-- **FR-034**: Capabilities the plugins do not provide MUST be built as custom actions and form fields in this repository's Backstage application: running a generator by name and waiting for it, failing when an expected generator did not run, and checking names and branch names before anything is written.
+- **FR-034**: Capabilities the plugins do not provide, or provide in a way the workflows cannot use, MUST be built as custom actions and form fields in this repository's Backstage application: running a generator by name and waiting for it without stopping the run when the generator fails, failing when an expected generator did not run, checking names in the form, and checking branch names and gateway addresses before anything is written. Since plugin release 0.2.1, the templates check names that must not exist yet with the plugin action `infrahub:node:assertabsent` (Session 2026-12-15).
 - **FR-035**: The change MUST keep the Streamlit application, its Dockerfile, its Python dependencies, its tests and its CI steps unchanged, and the documents MUST describe both portals.
 - **FR-036**: The how-to guides for adding a segment, adding a server, creating a tenant and regenerating a fabric MUST describe the workflow in both portals.
 - **FR-037**: The change MUST include a changelog fragment of type `added`.
@@ -283,7 +305,7 @@ Streamlit image. The public sandbox keeps serving the Streamlit portal.
 
 ## Dependencies
 
-- [opsmill/infrahub-backstage](https://github.com/opsmill/infrahub-backstage) plugins, published to npm at version 0.1.0 ([release v0.1.0](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.1.0)).
+- [opsmill/infrahub-backstage](https://github.com/opsmill/infrahub-backstage) plugins, published to npm. The portal uses version 0.2.1 ([release v0.2.1](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.2.1)), and used 0.1.0 ([release v0.1.0](https://github.com/opsmill/infrahub-backstage/releases/tag/v0.1.0)) before 2026-12-15.
 - The portal's Infrahub service account and its API token. Infrahub generates token values, so they cannot be set in advance. How the public sandbox passes a generated token to the portal is not known.
-- The node picker in infrahub-backstage accepts fixed filters, such as compute racks only, but shows only the display label and cannot run a custom query. Showing each rack with its pod may need a change to the picker or a different form field.
+- The node picker in infrahub-backstage accepts fixed filters, such as compute racks only. In version 0.1.0 it showed only the display label, so the portal had its own rack field. Since version 0.2.0, the picker builds each label from the node's fields with `labelTemplate` ([#93](https://github.com/opsmill/infrahub-backstage/issues/93)), and the Add Server rack field uses it to show each rack with its pod.
 - Backstage requires Node 24 or 26 and Yarn 4, which this repository's CI does not install today.

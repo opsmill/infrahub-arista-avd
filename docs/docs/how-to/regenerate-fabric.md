@@ -46,20 +46,19 @@ The page has four tabs:
 ### Generate the fabric
 
 1. Select **Generate** at the top of the fabric page. The portal opens the **Generate Fabric** form with these fields filled in:
-   - **Fabric**: the fabric of the page. The list shows the fabrics on `main`.
+   - **Fabric**: the fabric of the page. The list shows the fabrics on the default branch.
    - **Branch**: a suggested name, `generate-<fabric name>-<YYYYmmdd-HHMM>`, with the time in UTC. You can edit it. The form checks that it is a valid branch name, and that the branch does not exist unless you tick **Reuse the branch if it exists**.
 2. Tick **Reuse the branch if it exists** only to run the generator on a branch that already exists. It is off by default.
-3. On the review step, check the values and select **Create**.
+3. On the review step, check the values and select **Create**. The review step shows the fabric by name.
 
 You can also open the **Generate Fabric** form from the template list at `/create` and choose the fabric there.
 
 The portal shows each step of the run and its log:
 
-1. **Read the fabric name**: for the descriptions.
-2. **Check the request**: the portal checks the branch name, and that the branch does not exist unless you ticked **Reuse the branch if it exists**. If a check fails, the run stops with a message such as `Cannot create the request: branch "generate-fabric-l3ls-20261210-1405" already exists; choose another name, or tick "Reuse the branch if it exists".` Nothing is written to Infrahub.
-3. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: generate fabric Fabric-L3LS.`
-4. **Run the fabric generator**: the portal runs `generate-fabric` for the chosen fabric on the branch and waits for it to finish.
-5. **Open the proposed change**: from the branch to the default branch, named `Generate fabric: <fabric name>`. The description names the portal user.
+1. **Check the branch**: the portal checks the branch name, and that the branch does not exist unless you ticked **Reuse the branch if it exists**. If a check fails, the run stops with a message such as `Cannot create the request: branch "generate-fabric-l3ls-20261210-1405" already exists; choose another name, or tick "Reuse the branch if it exists".` Nothing is written to Infrahub.
+2. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: generate fabric Fabric-L3LS.`
+3. **Run the fabric generator**: the portal runs `generate-fabric` for the chosen fabric on the branch and waits for it to finish.
+4. **Open the proposed change**: from the branch to the default branch, named `Generate fabric: <fabric name>`. The description names the portal user.
 
 ### Read the result
 

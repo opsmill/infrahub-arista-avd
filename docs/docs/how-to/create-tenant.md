@@ -32,7 +32,7 @@ Open the template list at `/create`, for example `http://localhost:7007/create`,
 |---|---|---|
 | **Tenant name** | For example `ACME-Corp`. Required. | No `EvpnTenant` with this name exists on the default branch. |
 | **MAC VRF VNI base** | A number from 1 to 16,777,000. The default is `20000`. The VNI of a VLAN is the base plus the VLAN ID. See [Choose a VNI base](#choose-a-vni-base). | Range only. |
-| **Target fabrics** | One or more fabrics. The tenant is linked to every fabric you choose, and network segments can then be added for any of them. | Chosen from the fabrics on `main`. At least one is required. |
+| **Target fabrics** | One or more fabrics. The tenant is linked to every fabric you choose, and network segments can then be added for any of them. | Chosen from the fabrics on the default branch. At least one is required. |
 | **Branch** | Filled in from the tenant name as `add-tenant-<tenant name>`, and read-only. | The name is a valid branch name, and the branch does not exist unless you tick **Reuse the branch if it exists**. |
 | **Reuse the branch if it exists** | Off by default. | Not applicable. |
 
@@ -49,12 +49,13 @@ By default, the portal refuses a branch name that already exists. Tick **Reuse t
 On the review step, check the values and select **Create**. The portal shows each step of the run and its log.
 
 1. **Read the fabric names**: the portal reads the names of the fabrics you chose, for the descriptions.
-2. **Check the request**: the portal repeats the checks before it writes anything. It checks the branch name and whether the branch exists, and the tenant name. If a check fails, the run stops with one message that lists every conflict, for example `Cannot create the request: branch "add-tenant-blue" already exists; choose another name, or tick "Reuse the branch if it exists"; tenant "blue" already exists.` Nothing is written to Infrahub.
-3. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: add tenant ACME-Corp.`
-4. **Create the tenant**: an `EvpnTenant` with the VNI base, linked to the chosen fabrics.
-5. **Run the hostvars generator**: the portal runs `generate-avd-device-hostvar` on the branch and waits for it to finish.
-6. **Run the structured configuration generator**: the portal runs `generate-avd-device-structured-config` on the branch and waits for it to finish.
-7. **Open the proposed change**: from the branch to the default branch, named `Add tenant: <tenant name>`. The description lists the VNI base, the fabric names and the portal user.
+2. **Check that the tenant name is free**: the portal checks again that no tenant with this name exists on the default branch. If one exists, the run stops with a message such as `infrahub:node:assertabsent: 1 EvpnTenant node matches name__value "blue" on branch main: blue`. Nothing is written to Infrahub.
+3. **Check the branch**: the portal checks the branch name, and that the branch does not exist unless you ticked **Reuse the branch if it exists**. If a check fails, the run stops with a message such as `Cannot create the request: branch "add-tenant-blue" already exists; choose another name, or tick "Reuse the branch if it exists".` Nothing is written to Infrahub.
+4. **Create the branch**: the branch description names the portal user, for example `Requested by Guest through the portal: add tenant ACME-Corp.`
+5. **Create the tenant**: an `EvpnTenant` with the VNI base, linked to the chosen fabrics.
+6. **Run the hostvars generator**: the portal runs `generate-avd-device-hostvar` on the branch and waits for it to finish.
+7. **Run the structured configuration generator**: the portal runs `generate-avd-device-structured-config` on the branch and waits for it to finish.
+8. **Open the proposed change**: from the branch to the default branch, named `Add tenant: <tenant name>`. The description lists the VNI base, the fabric names and the portal user.
 
 If a step fails after the branch exists, the run stops at that step and its message names what failed. The branch and the nodes already created stay in Infrahub, which does not roll them back. Inspect the branch in Infrahub, and delete it before you run the form again with the same tenant name.
 

@@ -23,6 +23,7 @@ export function fakeApis(
       {
         getOptionalString: (key: string) =>
           key === 'infrahub.defaultBranch' ? defaultBranch : undefined,
+        getOptionalConfigArray: () => undefined,
       },
     ],
     [discoveryApiRef.id, { getBaseUrl: async () => 'http://portal/api/proxy' }],

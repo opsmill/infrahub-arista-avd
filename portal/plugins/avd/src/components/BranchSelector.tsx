@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import FormControl from '@material-ui/core/FormControl';
 import MenuItem from '@material-ui/core/MenuItem';
 import Select from '@material-ui/core/Select';
@@ -6,47 +6,23 @@ import Typography from '@material-ui/core/Typography';
 import {
   setInfrahubBranch,
   useInfrahubBranch,
-  useInfrahubInstances,
-  useInfrahubQuery,
+  useInfrahubBranches,
 } from '@opsmill/backstage-plugin-catalog-module-infrahub';
 
-export const BRANCHES_QUERY = `query AvdBranches { Branch { name is_default } }`;
-
-export type BranchesResult = { Branch: { name: string; is_default: boolean }[] };
-
-/** The default branch first, then the others by name. */
-export function sortBranches(data: BranchesResult | undefined): string[] {
-  const branches = data?.Branch ?? [];
-  const first = branches.filter(branch => branch.is_default).map(branch => branch.name);
-  const rest = branches
-    .filter(branch => !branch.is_default)
-    .map(branch => branch.name)
-    .sort((a, b) => a.localeCompare(b));
-  return [...first, ...rest];
-}
-
 /**
- * The branch every portal page reads. Unlike the plugin's BranchPicker, it
- * reads the branch list again each time it opens, so a branch a request has
- * just created is listed without reloading the page (FR-011).
+ * The branch every portal page reads, in the sidebar. The branch list comes
+ * from the plugin's `useInfrahubBranches`: the default branch first, read on
+ * the default branch, and read again each time the menu opens, so a branch a
+ * request has just created is listed without reloading the page (FR-011).
  */
 export function BranchSelector() {
-  const [opened, setOpened] = useState(0);
   const { branch } = useInfrahubBranch();
-  const defaultBranch = useInfrahubInstances()[0]?.defaultBranch ?? 'main';
-  // Pinned to the default branch: asking a deleted branch for the list fails.
-  const { data, loading, error } = useInfrahubQuery<BranchesResult>(
-    BRANCHES_QUERY,
-    {},
-    [opened],
-    false,
-    defaultBranch,
-  );
-  const names = sortBranches(data);
+  const { branches, defaultBranch, loading, error, refetch } = useInfrahubBranches();
+  const names = branches.map(entry => entry.name);
   // The browser remembers the chosen branch. Once it is gone, for example
   // after its proposed change was merged, every page would fail on it, so
   // the selection goes back to the default branch.
-  const missing = data !== undefined && !names.includes(branch);
+  const missing = names.length > 0 && !names.includes(branch);
   useEffect(() => {
     if (missing) {
       setInfrahubBranch(defaultBranch);
@@ -63,7 +39,7 @@ export function BranchSelector() {
       </Typography>
       <Select
         value={branch}
-        onOpen={() => setOpened(count => count + 1)}
+        onOpen={refetch}
         onChange={event => setInfrahubBranch(String(event.target.value))}
         inputProps={{ 'aria-label': 'Infrahub branch' }}
         style={{ color: 'inherit' }}

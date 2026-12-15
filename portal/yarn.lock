@@ -4187,11 +4187,10 @@ __metadata:
     "@internal/backstage-plugin-avd-common": "npm:^0.1.0"
     "@material-ui/core": "npm:^4.12.4"
     "@material-ui/icons": "npm:^4.9.1"
-    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.1.0"
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.2.1"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^14.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
-    "@xyflow/react": "npm:^12.11.6"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -4212,8 +4211,8 @@ __metadata:
     "@backstage/plugin-scaffolder-node": "npm:^1.0.0"
     "@backstage/plugin-scaffolder-node-test-utils": "npm:^0.3.17"
     "@internal/backstage-plugin-avd-common": "npm:^0.1.0"
-    "@opsmill/backstage-plugin-infrahub-common": "npm:0.1.0"
-    "@opsmill/backstage-plugin-infrahub-node": "npm:0.1.0"
+    "@opsmill/backstage-plugin-infrahub-common": "npm:0.2.1"
+    "@opsmill/backstage-plugin-infrahub-node": "npm:0.2.1"
   languageName: unknown
   linkType: soft
 
@@ -4230,7 +4229,7 @@ __metadata:
     "@internal/backstage-plugin-avd-common": "npm:^0.1.0"
     "@material-ui/core": "npm:^4.12.4"
     "@material-ui/lab": "npm:4.0.0-alpha.61"
-    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.1.0"
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.2.1"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^14.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
@@ -6074,9 +6073,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opsmill/backstage-plugin-catalog-module-infrahub@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@opsmill/backstage-plugin-catalog-module-infrahub@npm:0.1.0"
+"@opsmill/backstage-plugin-catalog-module-infrahub@npm:0.2.1":
+  version: 0.2.1
+  resolution: "@opsmill/backstage-plugin-catalog-module-infrahub@npm:0.2.1"
   dependencies:
     "@backstage/core-components": "npm:^0.18.16"
     "@backstage/core-plugin-api": "npm:^1.13.0"
@@ -6085,7 +6084,7 @@ __metadata:
     "@backstage/theme": "npm:^0.7.4"
     "@backstage/ui": "npm:^0.20.0"
     "@material-ui/core": "npm:^4.12.4"
-    "@opsmill/backstage-plugin-infrahub-common": "npm:0.1.0"
+    "@opsmill/backstage-plugin-infrahub-common": "npm:0.2.1"
     "@remixicon/react": "npm:~4.8.0"
     "@xyflow/react": "npm:^12.11.6"
     react-aria-components: "npm:~1.22.0"
@@ -6094,81 +6093,81 @@ __metadata:
     react: ^16.13.1 || ^17.0.0 || ^18.0.0
     react-dom: ^16.13.1 || ^17.0.0 || ^18.0.0
     react-router-dom: ^6.30.2
-  checksum: 10c0/5d9e975a38e33988ef30dff1bb8d4e5366cb3d584f55b268045b4663cf1a9651b837212d107999b33097237704276fd73d7d5e0665806ef82b86cd56b9f9cb5a
+  checksum: 10c0/bfe334a7498e03b828e49db9b8b10a29d07635d12bd36de0338c6e72ddcfcf5fd5bed87e5902f143d3267fe980697b374bbc3673a0381169ed4fb33f8b5e8fe6
   languageName: node
   linkType: hard
 
-"@opsmill/backstage-plugin-home-module-infrahub@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@opsmill/backstage-plugin-home-module-infrahub@npm:0.1.0"
+"@opsmill/backstage-plugin-home-module-infrahub@npm:0.2.1":
+  version: 0.2.1
+  resolution: "@opsmill/backstage-plugin-home-module-infrahub@npm:0.2.1"
   dependencies:
     "@backstage/core-components": "npm:^0.18.16"
     "@backstage/core-plugin-api": "npm:^1.13.0"
     "@backstage/frontend-plugin-api": "npm:^1.0.0"
     "@backstage/plugin-home-react": "npm:^0.1.44"
     "@material-ui/core": "npm:^4.12.4"
-    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.1.0"
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.2.1"
     zod: "npm:^3.25.76 || ^4.0.0"
   peerDependencies:
     react: ^16.13.1 || ^17.0.0 || ^18.0.0
     react-dom: ^16.13.1 || ^17.0.0 || ^18.0.0
     react-router-dom: ^6.30.2
-  checksum: 10c0/36c058e5e2c6fe36da279f57808b676deca9aa3dcceb46c0ac2c13be244d4bd8127f050d138259640fdf14dcbd3d43551a3844d14c89330b90597376569139e9
+  checksum: 10c0/83729f88249b69e4ce2993f1793b2d08b244e1de5040fa5149f98d3023192e5d0f58d4d74fc1bb750a7f828ed1e2558c7f463968664d0221645f4e5640e6fca1
   languageName: node
   linkType: hard
 
-"@opsmill/backstage-plugin-infrahub-common@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@opsmill/backstage-plugin-infrahub-common@npm:0.1.0"
+"@opsmill/backstage-plugin-infrahub-common@npm:0.2.1":
+  version: 0.2.1
+  resolution: "@opsmill/backstage-plugin-infrahub-common@npm:0.2.1"
   dependencies:
     "@backstage/plugin-permission-common": "npm:^0.9.13"
-  checksum: 10c0/9656e10f5d86ffcd2bb5106af7e5d09cea04f609180a66eb10c694c1573d854437d562bf483cd98f14edd2cf09c5c55fef650352daf0dd5de0e1932eac8ad2ba
+  checksum: 10c0/ffe3b9515f305728ffb7a835b90be0d2bb8f529d30ef522b46eacbd25f74fbd12d6a762be2828c2e854c9db848f4495869ee030ab6851625745fac55cd913819
   languageName: node
   linkType: hard
 
-"@opsmill/backstage-plugin-infrahub-node@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@opsmill/backstage-plugin-infrahub-node@npm:0.1.0"
+"@opsmill/backstage-plugin-infrahub-node@npm:0.2.1":
+  version: 0.2.1
+  resolution: "@opsmill/backstage-plugin-infrahub-node@npm:0.2.1"
   dependencies:
     "@backstage/backend-plugin-api": "npm:^1.12.0"
-    "@opsmill/backstage-plugin-infrahub-common": "npm:0.1.0"
-  checksum: 10c0/8b419662e7734088bca409babd8b9bacba42a3de90f8ec02dea5d3fd4c2286f88bc3a4fee8404c41accdf58edd7be3abd7b89308c00a1dc4337b1f2176de8b17
+    "@opsmill/backstage-plugin-infrahub-common": "npm:0.2.1"
+  checksum: 10c0/0e4b25047bfe39964c11b7ca47d75ecb52e766a6a911c6557af95acd5a24cfe10e312e574faa8f1fcd2589dbefcf462070a6c4c5878f34d29ad9986edd43b930
   languageName: node
   linkType: hard
 
-"@opsmill/backstage-plugin-scaffolder-backend-module-infrahub@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@opsmill/backstage-plugin-scaffolder-backend-module-infrahub@npm:0.1.0"
+"@opsmill/backstage-plugin-scaffolder-backend-module-infrahub@npm:0.2.1":
+  version: 0.2.1
+  resolution: "@opsmill/backstage-plugin-scaffolder-backend-module-infrahub@npm:0.2.1"
   dependencies:
     "@backstage/backend-plugin-api": "npm:^1.12.0"
     "@backstage/config": "npm:^1.3.11"
     "@backstage/errors": "npm:^1.4.0"
     "@backstage/plugin-permission-common": "npm:^0.9.13"
     "@backstage/plugin-scaffolder-node": "npm:^1.0.0"
-    "@opsmill/backstage-plugin-infrahub-common": "npm:0.1.0"
-    "@opsmill/backstage-plugin-infrahub-node": "npm:0.1.0"
+    "@opsmill/backstage-plugin-infrahub-common": "npm:0.2.1"
+    "@opsmill/backstage-plugin-infrahub-node": "npm:0.2.1"
     graphql: "npm:^15.5"
     zod: "npm:^4.6.7"
-  checksum: 10c0/a2ac5c4144d31041d0193820e2da67fe5444aa5d864012f2d7db56dfa56ceb11106a858b2821d391e7e0025bd43ee02f2cf8f105e0d7a94db49adaa6f8ce8a4f
+  checksum: 10c0/7d9dd794a0f9fca8a16cc4729af7a31352218dbebc6d44f745723c3c8356c94fdeeb68946d6bfd7cead45fea1872046728504e228c710ce9e0499f01c244463e
   languageName: node
   linkType: hard
 
-"@opsmill/backstage-plugin-scaffolder-module-infrahub@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@opsmill/backstage-plugin-scaffolder-module-infrahub@npm:0.1.0"
+"@opsmill/backstage-plugin-scaffolder-module-infrahub@npm:0.2.1":
+  version: 0.2.1
+  resolution: "@opsmill/backstage-plugin-scaffolder-module-infrahub@npm:0.2.1"
   dependencies:
     "@backstage/core-plugin-api": "npm:^1.13.0"
     "@backstage/frontend-plugin-api": "npm:^1.0.0"
     "@backstage/plugin-scaffolder-react": "npm:^3.0.0"
     "@material-ui/core": "npm:^4.12.4"
     "@material-ui/lab": "npm:4.0.0-alpha.61"
-    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.1.0"
-    "@opsmill/backstage-plugin-infrahub-common": "npm:0.1.0"
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.2.1"
+    "@opsmill/backstage-plugin-infrahub-common": "npm:0.2.1"
   peerDependencies:
     react: ^16.13.1 || ^17.0.0 || ^18.0.0
     react-dom: ^16.13.1 || ^17.0.0 || ^18.0.0
     react-router-dom: ^6.30.2
-  checksum: 10c0/56dc45a9b56118686ccf3ee0df2ddb12f1a35e2309b0b09fb43460d835fa6e12e39869c64f6ab2d3d643614a56e3ffe1d1a4f2e83630ab370259c2816f6c7a16
+  checksum: 10c0/a90b00dd3d5c1dcfb28540c34f7a061b5620fee8f3d7361205635c56ce7353e2f30edcf68ff9f9ae756e8df5c1f0aa6219e4e80580898fe6361b6b3d6933ece5
   languageName: node
   linkType: hard
 
@@ -9353,9 +9352,9 @@ __metadata:
     "@internal/backstage-plugin-scaffolder-module-avd": "npm:^0.1.0"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
-    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.1.0"
-    "@opsmill/backstage-plugin-home-module-infrahub": "npm:0.1.0"
-    "@opsmill/backstage-plugin-scaffolder-module-infrahub": "npm:0.1.0"
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "npm:0.2.1"
+    "@opsmill/backstage-plugin-home-module-infrahub": "npm:0.2.1"
+    "@opsmill/backstage-plugin-scaffolder-module-infrahub": "npm:0.2.1"
     "@testing-library/dom": "npm:^9.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^14.0.0"
@@ -9894,7 +9893,7 @@ __metadata:
     "@backstage/plugin-proxy-backend": "npm:^0.6.20"
     "@backstage/plugin-scaffolder-backend": "npm:^4.3.0"
     "@internal/backstage-plugin-scaffolder-backend-module-avd": "npm:^0.1.0"
-    "@opsmill/backstage-plugin-scaffolder-backend-module-infrahub": "npm:0.1.0"
+    "@opsmill/backstage-plugin-scaffolder-backend-module-infrahub": "npm:0.2.1"
     app: "link:../app"
     better-sqlite3: "npm:^12.0.0"
     node-gyp: "npm:^10.0.0"

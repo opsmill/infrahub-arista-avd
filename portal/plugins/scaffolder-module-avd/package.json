@@ -29,7 +29,7 @@
     "@internal/backstage-plugin-avd-common": "^0.1.0",
     "@material-ui/core": "^4.12.4",
     "@material-ui/lab": "4.0.0-alpha.61",
-    "@opsmill/backstage-plugin-catalog-module-infrahub": "0.1.0"
+    "@opsmill/backstage-plugin-catalog-module-infrahub": "0.2.1"
   },
   "devDependencies": {
     "@backstage/cli": "^0.36.8",

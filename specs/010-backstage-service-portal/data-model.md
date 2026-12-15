@@ -24,7 +24,7 @@ lasts. Infrahub keeps the result: the branch, the nodes and the proposed change.
 | `branch` | Derived from the name, or entered for `generate-fabric` | See "Branch name" |
 | `reuseBranch` | Form checkbox, off by default | When on, an existing branch is reused instead of rejected |
 | `generatorResults` | `avd:generator:*` outputs | One per generator: name, task ID, state, conclusion |
-| `proposedChange` | `avd:proposedchange:open` output | ID and external link |
+| `proposedChange` | `infrahub:proposedchange:create` output | `id` and `url`, the external link |
 
 ### States
 
@@ -37,7 +37,8 @@ form ─▶ checking ─▶ branch created ─▶ nodes written ─▶ generator
       written)        exists)            writes reported)
 ```
 
-- **Rejected.** The pre-write check found a conflict. Nothing exists in Infrahub.
+- **Rejected.** An `infrahub:node:assertabsent` step found a node with a name the run would create, or
+  `avd:preflight:check` found a problem with the branch or a gateway. Nothing exists in Infrahub.
 - **Failed after branch creation.** The run stops at the failed step. The branch and the nodes already
   written stay, and the error names the step. Infrahub does not roll back.
 - **Generators failed, or result unknown.** The proposed change is still opened so the reviewer can view the
@@ -56,32 +57,45 @@ form ─▶ checking ─▶ branch created ─▶ nodes written ─▶ generator
 
 ## Workflow parameters and validation
 
-The form checks a field when "Form check" says so. The backend check (`avd:preflight:check`) repeats every
-check before the branch is created.
+The form checks a field when "Form check" says so. Before the branch is created, the template's steps check
+again, as "Backend check" says:
+
+- `infrahub:node:assertabsent` steps check, on the default branch, that no node has a name the run would
+  create. Each step fails on its own.
+- `avd:preflight:check` checks the branch name, whether the branch exists, and the gateway.
+
+The step IDs and their inputs are in [contracts/templates.md](./contracts/templates.md).
+
+**Node picker values.** An `InfrahubNodePicker` that chooses one node stores `{ id, label }`
+(`type: object`, `storeLabel: true`). The templates send `id` to Infrahub and write `label` into
+descriptions. A picker with `type: array` stores a list of `{ id }`. Every picker reads the configured
+default branch (`defaultBranch: true`).
 
 ### Create Tenant
 
-| Field | Type | Rules | Form check | Writes |
-|---|---|---|---|---|
-| `name` | string | Required. Slug must not be empty | No `EvpnTenant` with this `name` | `EvpnTenant.name` |
-| `macVrfVniBase` | integer | 1 to 16777000, default 20000 | Range (JSON Schema) | `EvpnTenant.mac_vrf_vni_base` |
-| `fabrics` | array of node IDs | At least one. `NetworkFabric` on the default branch | Picker | `EvpnTenant.fabrics` |
+| Field | Type | Rules | Form check | Backend check | Writes |
+|---|---|---|---|---|---|
+| `name` | string | Required. Slug must not be empty | `AvdUniqueName`: no `EvpnTenant` with this `name` | `free-name`: no `EvpnTenant` with `name__value` | `EvpnTenant.name` |
+| `macVrfVniBase` | integer | 1 to 16777000, default 20000 | Range (JSON Schema) | none | `EvpnTenant.mac_vrf_vni_base` |
+| `fabrics` | array of `{ id }` | Required, `minItems: 1`. `NetworkFabric` | `InfrahubNodePicker` | `names`: at least one fabric (`atLeast: 1`) | `EvpnTenant.fabrics` |
+| `branch` | string | Required. `add-tenant-<slug(name)>` | `AvdBranchName` | `check` | Branch |
 
 Writes, in order: `EvpnTenantCreate`. Generators, in order: `generate-avd-device-hostvar`, then
 `generate-avd-device-structured-config`, each for its whole target group.
 
 ### Add Network Segment
 
-| Field | Type | Rules | Form check | Writes |
-|---|---|---|---|---|
-| `name` | string | Required | No `IpamVLAN` with this `name`. When `vrfName` is set, also no `EvpnSvi` with this `name` in that VRF | `IpamVLAN.name`, `EvpnSvi.name` |
-| `tenant` | node ID | Required. `EvpnTenant` | Picker | `IpamVRF.tenant` |
-| `vlanId` | integer | 1 to 4094, default 100 | No `IpamVLAN` with this `vlan_id` in `l2domain` | `IpamVLAN.vlan_id`, `EvpnSvi.svi_id` |
-| `gateway` | string | Required. IPv4 interface address in CIDR notation, prefix 1 to 31 | Parsed, not a regular expression | `EvpnSvi.ip_address_virtual` |
-| `vrfName` | string | Optional | No `IpamVRF` with this `name` | `IpamVRF.name` |
-| `vrfVni` | integer | 1 to 16777215, default 100. Shown only when `vrfName` is set | Range | `IpamVRF.vrf_vni` |
-| `l2domain` | node ID | Required. `IpamL2Domain` | Picker | `IpamVLAN.l2domain` |
-| `fabric` | node ID | Required. `NetworkFabric` | Picker | Proposed change description only (as in Streamlit) |
+| Field | Type | Rules | Form check | Backend check | Writes |
+|---|---|---|---|---|---|
+| `name` | string | Required | `AvdUniqueName`: no `IpamVLAN` with this `name` | `free-name`: no `IpamVLAN` with `name__value` | `IpamVLAN.name`, `EvpnSvi.name` |
+| `tenant` | `{ id, label }` | Required. `EvpnTenant` | `InfrahubNodePicker` | none | `IpamVRF.tenant` (`id`); proposed change description (`label`) |
+| `l2domain` | `{ id, label }` | Required. `IpamL2Domain` | `InfrahubNodePicker` | none | `IpamVLAN.l2domain` (`id`) |
+| `vlanId` | integer | 1 to 4094, default 100 | `AvdUniqueName`: no `IpamVLAN` with this `vlan_id` in the chosen `l2domain` | `free-vlan-id`: no `IpamVLAN` with `vlan_id__value` and `l2domain__ids` | `IpamVLAN.vlan_id`, `EvpnSvi.svi_id` |
+| `gateway` | string | Required. IPv4 interface address in CIDR notation, prefix 1 to 31 | `AvdCidr`: parsed, not a regular expression | `check`: `cidr` | `EvpnSvi.ip_address_virtual` |
+| `vrfName` | string | Optional | `AvdUniqueName`: no `IpamVRF` with this `name` | `free-vrf`, only when set: no `IpamVRF` with `name__value` | `IpamVRF.name` |
+| `vrfVni` | integer | 1 to 16777215, default 100. Shown only when `vrfName` is set | Range | none | `IpamVRF.vrf_vni` |
+| `fabric` | `{ id, label }` | Required. `NetworkFabric` | `InfrahubNodePicker` | none | Proposed change description only (`label`), as in Streamlit |
+| `branch` | string | Required. `add-segment-<slug(name)>` | `AvdBranchName` | `check` | Branch |
 
 **Required L2 domain.** Streamlit allows an empty L2 domain, but `IpamVLAN.l2domain` is mandatory in the
 live schema, so the portal requires it. This matches the how-to page, which marks every field except the
@@ -100,23 +114,25 @@ When `vrfName` is empty, the run output states that the SVI needs a VRF assigned
 
 ### Add Server
 
-| Field | Type | Rules | Form check | Writes |
-|---|---|---|---|---|
-| `name` | string | Required | No `ComputePhysicalServer` with this `name` | `ComputePhysicalServer.name` |
-| `rack` | node ID | Required. `LocationRack` with `rack_type = compute`, shown as `<rack> (<pod>)` | `AvdComputeRackPicker` | `ComputePhysicalServer.rack` |
-| `template` | node ID | Required. `TemplateComputePhysicalServer` | Picker | `ComputePhysicalServer.object_template` |
+| Field | Type | Rules | Form check | Backend check | Writes |
+|---|---|---|---|---|---|
+| `name` | string | Required | `AvdUniqueName`: no `ComputePhysicalServer` with this `name` | `free-name`: no `ComputePhysicalServer` with `name__value` | `ComputePhysicalServer.name` |
+| `rack` | `{ id, label }` | Required. `LocationRack` with `rack_type = compute`, shown as `<rack> (<pod>)` | `InfrahubNodePicker` with `filters: { rack_type__value: compute }` and `labelTemplate: '{name.value} ({pod.node.name.value})'` | none | `ComputePhysicalServer.rack` (`id`); branch and proposed change descriptions (`label`) |
+| `template` | `{ id, label }` | Required. `TemplateComputePhysicalServer` | `InfrahubNodePicker` | none | `ComputePhysicalServer.object_template` (`id`); proposed change description (`label`) |
+| `branch` | string | Required. `add-server-<slug(name)>` | `AvdBranchName` | `check` | Branch |
 
-**Writes**: `ComputePhysicalServerCreate`, with `status: provisioning` and `member_of_groups` set to the
-`servers` group. The group is read by name in an earlier step. The template supplies `role`.
+**Writes**: `ComputePhysicalServerCreate`, sent by `infrahub:node:upsert` with `mode: create`, with
+`status: provisioning` and `member_of_groups` set to the `servers` group. The group is referenced by its
+human-friendly ID, so no step reads it. The template supplies `role`.
 
 **Generators**: waits for `generate-server-cabling`, which the creation trigger starts.
 
 ### Generate Fabric
 
-| Field | Type | Rules | Form check | Writes |
-|---|---|---|---|---|
-| `fabric` | node ID | Required. `NetworkFabric` | Picker, filled in from the fabric view | none |
-| `branch` | string | Required. Suggested `generate-<fabric>-<YYYYmmdd-HHMM>` | Branch validity and existence | Branch |
+| Field | Type | Rules | Form check | Backend check | Writes |
+|---|---|---|---|---|---|
+| `fabric` | `{ id, label }` | Required. `NetworkFabric` | `InfrahubNodePicker`, filled in from the fabric view as `{ id, label }` | none | `gen-fabric` `nodes` (`id`); descriptions (`label`) |
+| `branch` | string | Required. Suggested `generate-<fabric>-<YYYYmmdd-HHMM>` | `AvdBranchName`: branch validity and existence | `check` | Branch |
 
 **Writes**: none directly. **Generators**: `generate-fabric` for the chosen fabric. Triggers start the
 generators after it.
@@ -126,18 +142,17 @@ generators after it.
 | Kind | Read by | Fields |
 |---|---|---|
 | `Branch` | Branch selector, branch checks | `name`, `is_default` |
-| `NetworkFabric` | Home page, fabric view, pickers | `name`; settings (`virtual_router_mac`, `underlay_routing_protocol`, `overlay_routing_protocol`, `p2p_uplinks_mtu`, `spanning_tree_mode`); `spanning_tree_priorities`; `device_designs`; `children` (pods) |
+| `NetworkFabric` | Home page, fabric view, pickers, `avd:nodes:labels` (Create Tenant) | `name`; `display_label`; settings (`virtual_router_mac`, `underlay_routing_protocol`, `overlay_routing_protocol`, `p2p_uplinks_mtu`, `spanning_tree_mode`); `spanning_tree_priorities`; `device_designs`; `children` (pods) |
 | `NetworkPod` | Fabric view | `name`, `role`, `device_designs`, racks |
 | `LocationRack` | Fabric view, rack picker | `name`, `rack_type`, `pod`, `device_designs`, devices |
 | `DcimDevice` | Home page (counts by role), fabric view | `name`, `role`, `interfaces` with their links |
 | `NetworkLink` | Cabling diagram | Endpoints and the devices they belong to |
-| `ComputePhysicalServer` | Cabling diagram, name check | `name`, `rack`, interfaces with their links |
-| `EvpnTenant` | Home page, fabric view, picker, name check | `name`, `mac_vrf_vni_base`, `fabrics`, VRFs, L2 VLAN count |
-| `IpamVRF` | Home page, fabric view, name check | `name`, `vrf_vni`, `tenant`, SVI count |
-| `IpamVLAN`, `EvpnSvi` | Name checks | Fields in the uniqueness constraints |
+| `ComputePhysicalServer` | Cabling diagram, name checks | `name`, `rack`, interfaces with their links |
+| `EvpnTenant` | Home page, fabric view, picker, name checks | `name`, `mac_vrf_vni_base`, `fabrics`, VRFs, L2 VLAN count |
+| `IpamVRF` | Home page, fabric view, name checks | `name`, `vrf_vni`, `tenant`, SVI count |
+| `IpamVLAN` | Name checks | `name`; `vlan_id` with `l2domain` |
 | `IpamL2Domain`, `TemplateComputePhysicalServer` | Pickers | `display_label` |
 | `MlagDomain` | Fabric view | Count, filtered to the fabric |
-| `CoreStandardGroup` (`servers`) | Add Server | `id` |
 | `CoreGeneratorDefinition` | `avd:generator:run` | `id`, `name` |
 | `InfrahubTask` | `avd:generator:*` | `id`, `state`, `conclusion`, `workflow`, `related_nodes` |
 | `CoreProposedChange` | Home page widget (plugin) | Open proposed changes |

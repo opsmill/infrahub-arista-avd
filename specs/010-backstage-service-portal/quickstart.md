@@ -42,11 +42,11 @@ Delete the branch afterwards. This checks FR-022 and the permissions in
 | Run | Expected result |
 |---|---|
 | Create Tenant `blue`, VNI base 30000, one fabric | Branch `add-tenant-blue` with the tenant. Two generator results, each `success`. A proposed change link that opens in Infrahub |
-| Create Tenant `blue` again | Rejected in the form. When the form is skipped through the API, rejected by `avd:preflight:check` before a branch exists |
+| Create Tenant `blue` again | Rejected in the form. When the form is skipped through the API, rejected by the `free-name` step (`infrahub:node:assertabsent`) before a branch exists, with the message `infrahub:node:assertabsent: 1 EvpnTenant node matches name__value "blue" on branch main: blue` |
 | Add Network Segment with a VRF name | VLAN, VRF and SVI on `add-segment-<name>`. Generator results. Proposed change |
 | Add Network Segment without a VRF name | VLAN only, with the note that the SVI needs a VRF |
 | Add Network Segment with gateway `10.0.0.300/24` or VLAN 5000 | Rejected before a branch is created |
-| Add Server in a compute rack | Server with status `provisioning`, in the group `servers`, with cabling. The run waits for `generate-server-cabling` and shows its real result. Links to the server and the proposed change |
+| Add Server in a compute rack | The rack field lists only compute racks, each as `<rack> (<pod>)`, and the review step shows the rack and template names. Server with status `provisioning`, in the group `servers`, with cabling. The run waits for `generate-server-cabling` and shows its real result. Links to the server and the proposed change |
 | Generate from a fabric's page | Form filled in with the fabric and a suggested branch. Result of `generate-fabric`. Proposed change |
 | A name with spaces and capitals, for example `Blue Prod` | Branch `add-tenant-blue-prod` |
 

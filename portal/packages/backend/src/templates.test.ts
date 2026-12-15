@@ -38,7 +38,6 @@ const KNOWN_FIELDS = new Set([
   'AvdUniqueName',
   'AvdBranchName',
   'AvdCidr',
-  'AvdComputeRackPicker',
   'InfrahubNodePicker',
 ]);
 
@@ -46,13 +45,23 @@ const KNOWN_ACTIONS = new Set([
   'avd:preflight:check',
   'avd:generator:run',
   'avd:generator:await-trigger',
-  'avd:proposedchange:open',
   'avd:nodes:labels',
   'infrahub:branch:create',
   'infrahub:graphql:execute',
+  'infrahub:node:assertabsent',
+  'infrahub:node:upsert',
+  'infrahub:proposedchange:create',
 ]);
 
+/** The mutations a step sends: written in its query, or sent by a plugin action. */
 function mutationsOf(step: Step): string[] {
+  if (step.action === 'infrahub:node:upsert') {
+    const mode = step.input?.mode === 'create' ? 'Create' : 'Upsert';
+    return [`${String(step.input?.kind)}${mode}`];
+  }
+  if (step.action === 'infrahub:proposedchange:create') {
+    return ['CoreProposedChangeCreate'];
+  }
   const query = String(step.input?.query ?? '');
   if (!query.trim().startsWith('mutation')) {
     return [];
@@ -88,8 +97,30 @@ describe.each(['create-tenant', 'add-network-segment', 'add-server', 'generate-f
     it('checks before it creates the branch, and opens the proposed change last', () => {
       const ids = order(template);
       expect(ids.indexOf('check')).toBeGreaterThanOrEqual(0);
-      expect(ids.indexOf('check')).toBeLessThan(ids.indexOf('branch'));
+      const branch = ids.indexOf('branch');
+      const checks = template.spec.steps
+        .filter(step => step.action === 'infrahub:node:assertabsent' || step.id === 'check')
+        .map(step => ids.indexOf(step.id));
+      expect(Math.max(...checks)).toBeLessThan(branch);
       expect(ids[ids.length - 1]).toBe('pc');
+    });
+
+    it('stores the label of each single-node picker and sends its id', () => {
+      const pickers = template.spec.parameters
+        .flatMap(page => Object.entries(page.properties))
+        .filter(([, property]) => property['ui:field'] === 'InfrahubNodePicker');
+      const text = JSON.stringify(template.spec.steps);
+      for (const [field, property] of pickers) {
+        const options = property['ui:options'] as Record<string, unknown>;
+        expect(options.defaultBranch).toBe(true);
+        if (property.type === 'array') {
+          continue;
+        }
+        expect(property.type).toBe('object');
+        expect(options.storeLabel).toBe(true);
+        // The node id goes to Infrahub, never the stored object itself.
+        expect(text).not.toMatch(new RegExp(`parameters\\.${field} \\}\\}`));
+      }
     });
 
     it('writes only with allowed Create mutations, never an upsert', () => {
@@ -112,6 +143,7 @@ describe('step order per workflow', () => {
   it('create-tenant', () => {
     expect(order(load('create-tenant'))).toEqual([
       'names',
+      'free-name',
       'check',
       'branch',
       'tenant',
@@ -124,10 +156,10 @@ describe('step order per workflow', () => {
   it('add-network-segment creates the VRF and SVI only with a VRF name', () => {
     const template = load('add-network-segment');
     expect(order(template)).toEqual([
-      'tenant-name',
-      'fabric-name',
+      'free-name',
+      'free-vlan-id',
+      'free-vrf',
       'check',
-      'check-vrf',
       'branch',
       'vlan',
       'vrf',
@@ -137,17 +169,28 @@ describe('step order per workflow', () => {
       'pc',
     ]);
     const conditional = template.spec.steps.filter(step => step.if).map(step => step.id);
-    expect(conditional).toEqual(['check-vrf', 'vrf', 'svi']);
+    expect(conditional).toEqual(['free-vrf', 'vrf', 'svi']);
+    const vlanId = template.spec.steps.find(step => step.id === 'free-vlan-id')!;
+    expect(vlanId.input?.filters).toEqual({
+      vlan_id__value: '${{ parameters.vlanId }}',
+      l2domain__ids: ['${{ parameters.l2domain.id }}'],
+    });
   });
 
   it('add-server creates the server and waits for the triggered cabling run', () => {
     const template = load('add-server');
-    expect(order(template)).toEqual(['check', 'branch', 'server', 'gen-cabling', 'pc']);
+    expect(order(template)).toEqual(['free-name', 'check', 'branch', 'server', 'gen-cabling', 'pc']);
     const server = template.spec.steps.find(step => step.id === 'server')!;
     expect(mutationsOf(server)).toEqual(['ComputePhysicalServerCreate']);
-    const data = (server.input!.variables as { data: Record<string, unknown> }).data;
+    const data = server.input!.data as Record<string, unknown>;
     expect(data.status).toEqual({ value: 'provisioning' });
     expect(data.member_of_groups).toEqual([{ hfid: ['servers'] }]);
+    expect(data.rack).toEqual({ id: '${{ parameters.rack.id }}' });
+    const rack = template.spec.parameters[0].properties.rack;
+    expect(rack['ui:options']).toMatchObject({
+      kind: 'LocationRack',
+      filters: { rack_type__value: 'compute' },
+    });
     const wait = template.spec.steps.find(step => step.id === 'gen-cabling')!;
     expect(wait.action).toBe('avd:generator:await-trigger');
     expect(wait.input?.generator).toBe('generate-server-cabling');
@@ -155,9 +198,9 @@ describe('step order per workflow', () => {
 
   it('generate-fabric runs the fabric generator for the chosen fabric only', () => {
     const template = load('generate-fabric');
-    expect(order(template)).toEqual(['names', 'check', 'branch', 'gen-fabric', 'pc']);
+    expect(order(template)).toEqual(['check', 'branch', 'gen-fabric', 'pc']);
     const run = template.spec.steps.find(step => step.id === 'gen-fabric')!;
     expect(run.input?.generator).toBe('generate-fabric');
-    expect(run.input?.nodes).toEqual(['${{ parameters.fabric }}']);
+    expect(run.input?.nodes).toEqual(['${{ parameters.fabric.id }}']);
   });
 });

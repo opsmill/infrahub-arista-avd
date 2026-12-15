@@ -42,18 +42,38 @@ spec:
             what: VLAN
         tenant:
           title: Tenant
-          type: string
+          type: object
           ui:field: InfrahubNodePicker
           ui:options:
             kind: EvpnTenant
-            branch: main
+            defaultBranch: true
+            storeLabel: true
+          properties:
+            id:
+              type: string
+              ui:backstage:
+                review:
+                  show: false
+            label:
+              title: Tenant
+              type: string
         l2domain:
           title: L2 domain
-          type: string
+          type: object
           ui:field: InfrahubNodePicker
           ui:options:
             kind: IpamL2Domain
-            branch: main
+            defaultBranch: true
+            storeLabel: true
+          properties:
+            id:
+              type: string
+              ui:backstage:
+                review:
+                  show: false
+            label:
+              title: L2 domain
+              type: string
         vlanId:
           title: VLAN ID
           type: integer
@@ -82,11 +102,21 @@ spec:
             what: VRF
         fabric:
           title: Target fabric
-          type: string
+          type: object
           ui:field: InfrahubNodePicker
           ui:options:
             kind: NetworkFabric
-            branch: main
+            defaultBranch: true
+            storeLabel: true
+          properties:
+            id:
+              type: string
+              ui:backstage:
+                review:
+                  show: false
+            label:
+              title: Target fabric
+              type: string
         branch:
           title: Branch
           description: Derived from the segment name
@@ -111,52 +141,41 @@ spec:
           required: [vrfVni]
 
   steps:
-    - id: tenant-name
-      name: Read the tenant name
-      action: avd:nodes:labels
+    - id: free-name
+      name: Check that the VLAN name is free
+      action: infrahub:node:assertabsent
       input:
-        kind: EvpnTenant
-        nodes: ${{ parameters.tenant }}
+        kind: IpamVLAN
+        filters:
+          name__value: ${{ parameters.name }}
 
-    - id: fabric-name
-      name: Read the fabric name
-      action: avd:nodes:labels
+    - id: free-vlan-id
+      name: Check that the VLAN ID is free in the L2 domain
+      action: infrahub:node:assertabsent
       input:
-        kind: NetworkFabric
-        nodes: ${{ parameters.fabric }}
+        kind: IpamVLAN
+        filters:
+          vlan_id__value: ${{ parameters.vlanId }}
+          l2domain__ids:
+            - ${{ parameters.l2domain.id }}
+
+    - id: free-vrf
+      name: Check that the VRF name is free
+      if: ${{ parameters.vrfName }}
+      action: infrahub:node:assertabsent
+      input:
+        kind: IpamVRF
+        filters:
+          name__value: ${{ parameters.vrfName }}
 
     - id: check
-      name: Check the request
+      name: Check the branch and the gateway
       action: avd:preflight:check
       input:
         branch: ${{ parameters.branch }}
         reuseBranch: ${{ parameters.reuseBranch }}
         cidr:
           - ${{ parameters.gateway }}
-        checks:
-          - kind: IpamVLAN
-            filters:
-              name__value: ${{ parameters.name }}
-            label: VLAN "${{ parameters.name }}"
-          - kind: IpamVLAN
-            filters:
-              vlan_id__value: ${{ parameters.vlanId }}
-              l2domain__ids:
-                - ${{ parameters.l2domain }}
-            label: VLAN ID ${{ parameters.vlanId }} in the chosen L2 domain
-
-    - id: check-vrf
-      name: Check the VRF
-      if: ${{ parameters.vrfName }}
-      action: avd:preflight:check
-      input:
-        branch: ${{ parameters.branch }}
-        reuseBranch: true
-        checks:
-          - kind: IpamVRF
-            filters:
-              name__value: ${{ parameters.vrfName }}
-            label: VRF "${{ parameters.vrfName }}"
 
     - id: branch
       name: Create the branch
@@ -186,7 +205,7 @@ spec:
             status:
               value: active
             l2domain:
-              id: ${{ parameters.l2domain }}
+              id: ${{ parameters.l2domain.id }}
 
     - id: vrf
       name: Create the VRF
@@ -207,7 +226,7 @@ spec:
             namespace:
               hfid: [default]
             tenant:
-              id: ${{ parameters.tenant }}
+              id: ${{ parameters.tenant.id }}
 
     - id: svi
       name: Create the SVI
@@ -252,15 +271,15 @@ spec:
 
     - id: pc
       name: Open the proposed change
-      action: avd:proposedchange:open
+      action: infrahub:proposedchange:create
       input:
         sourceBranch: ${{ steps.branch.output.name }}
         name: 'Add network segment: ${{ parameters.name }}'
         description: >-
           Add network segment ${{ parameters.name }} (VLAN ${{ parameters.vlanId }},
           gateway ${{ parameters.gateway }}) for tenant
-          ${{ steps['tenant-name'].output.labels }} on fabric
-          ${{ steps['fabric-name'].output.labels }}.
+          ${{ parameters.tenant.label }} on fabric
+          ${{ parameters.fabric.label }}.
           ${{ 'VRF ' + parameters.vrfName + ', with an SVI.' if parameters.vrfName else 'No VRF: the SVI needs one later.' }}
           Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
           through the portal.
