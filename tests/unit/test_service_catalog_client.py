@@ -82,3 +82,19 @@ def test_sign_in_reports_unreachable_infrahub(api: ModuleType, monkeypatch: pyte
 
     with pytest.raises(api.InfrahubConnectionError, match="Could not reach Infrahub"):
         client.sign_in()
+
+
+def test_generator_submission_uses_the_authenticated_sdk(api: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = api.InfrahubClient("http://infrahub:8000", username="guest", password=FAKE_PASSWORD)
+    calls = []
+
+    def execute(query: str, variables: dict, branch_name: str) -> dict:
+        calls.append((query, variables, branch_name))
+        if "query(" in query:
+            return {"CoreGeneratorDefinition": {"edges": [{"node": {"id": "definition"}}]}}
+        return {"CoreGeneratorDefinitionRun": {"ok": True, "task": {"id": "task"}}}
+
+    monkeypatch.setattr(client._client, "execute_graphql", execute)
+
+    assert client.submit_generator("generate-fabric", "request", target_ids=["fabric"]) == "task"
+    assert calls[1][1:] == ({"id": "definition", "nodes": ["fabric"]}, "request")
