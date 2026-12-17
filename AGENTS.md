@@ -18,6 +18,7 @@ Key docs to read before larger changes:
 - `docs/docs/developer-guide/avd/overview.md` for the two-phase AVD pipeline.
 - `docs/docs/developer-guide/avd/extending.md` for extension workflows.
 - `docs/docs/developer-guide/avd/debugging.md` for pipeline debugging.
+- `docs/docs/developer-guide/portal.md` for the Backstage portal in `portal/`.
 
 ## Repository layout
 
@@ -36,6 +37,14 @@ Key docs to read before larger changes:
 - `menus/` - Infrahub UI menu definitions.
 - `docs/` - Docusaurus documentation.
 - `lab/` - ContainerLab artifact/deployment helpers.
+- `service_catalog/` - the Streamlit Service Catalog: the day-2 workflow pages
+  (`pages/`) and the Infrahub client helpers (`utils/`). Built by
+  `Dockerfile.catalog`.
+- `portal/` - the Backstage portal: request templates (`templates/`), the app and
+  backend (`packages/`), and the internal AVD plugins (`plugins/`). Built by
+  `Dockerfile.portal`; see `docs/docs/developer-guide/portal.md`.
+- `portal_permissions.yml` - Infrahub group, role and permissions of the portal's
+  `backstage-portal` account.
 - `.infrahub.yml` - menus, queries, generators, transforms, and artifact
   definitions.
 - `repository.yml` - CoreRepository definition.
@@ -53,8 +62,14 @@ Key docs to read before larger changes:
 - AVD transforms render artifacts from the stored files: EOS config, device docs,
   fabric docs, cabling plan, ANTA catalog, and computed interface descriptions.
 - PyAVD is version-sensitive; the project targets `pyavd>=6.4.0,<6.5.0`.
-- The service portal is a Streamlit app for day-2 workflows; every workflow should
-  operate on an Infrahub branch and produce a proposed change for review.
+- Two portals offer the day-2 workflows (add a network segment, add a server, create
+  a tenant, regenerate a fabric). In both, every workflow operates on an Infrahub
+  branch and produces a proposed change for review.
+  - The Streamlit Service Catalog in `service_catalog/` (Compose service
+    `service-catalog`, port 8501) writes with `INFRAHUB_API_TOKEN` when it is set, as
+    in the local stack, and otherwise asks the user to sign in to Infrahub.
+  - The Backstage portal in `portal/` (Compose service `portal`, port 7007) checks
+    each request before writing and writes with the `backstage-portal` account.
 
 ## Generator and transform inventory
 
@@ -147,12 +162,14 @@ uv run invoke destroy
 uv run invoke restart
 uv run invoke restart --component=infrahub-server
 uv run invoke restart --component=service-catalog
+uv run invoke restart --component=portal
 uv run invoke load
 uv run invoke sandbox-setup
 uv run invoke load-objects --fabrics=all --branch=<branch-name>
 uv run invoke load-schema
 uv run invoke load-menu
 uv run invoke init-semaphore
+uv run invoke init-portal-account
 uv run invoke test
 uv run invoke lint
 uv run invoke lint-ruff
@@ -177,6 +194,13 @@ uv run mypy --show-error-codes src/solution_arista_avd
 uv run yamllint .
 uv run rumdl check README.md AGENTS.md docs/ lab/README.md schemas/
 uv run rumdl fmt README.md AGENTS.md docs/ lab/README.md schemas/
+```
+
+Portal type check, lint and tests (Node 24 and Yarn 4 through Corepack; run
+`corepack enable && yarn install --immutable` in `portal/` first):
+
+```bash
+cd portal && yarn tsc && yarn backstage-cli repo lint && yarn backstage-cli repo test
 ```
 
 Markdown linting covers authored files only; vendored agent content, `specs/`, and

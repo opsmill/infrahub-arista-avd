@@ -44,21 +44,33 @@ same Python interpreter and compatible dependencies. Installing PyAVD in a
 separate virtual environment does not make it available to those imports. Using
 different Python versions requires a separate process or service.
 
-The portal uses `python:3.14.7-slim` and starts Streamlit with `uv run --no-sync`.
+The stack runs two portals, each with its own image:
+
+- The Backstage portal is a Node.js application, built from `Dockerfile.portal` on
+  `node:24-trixie-slim`. See [Portal](./portal.md) for its development and tests.
+- The Streamlit Service Catalog is built from `Dockerfile.catalog` on `python:3.14.7-slim`
+  and starts Streamlit with `uv run --no-sync`.
+
 Semaphore retains its separate Python and Ansible runtime.
 
 Build and check disposable candidate images without starting Compose:
 
 ```bash
 docker build -t avd-infrahub-candidate .
-docker build -f Dockerfile.catalog -t avd-portal-candidate .
+docker build -f Dockerfile.portal -t avd-portal-candidate .
 docker build -t avd-semaphore-candidate semaphore
-bash scripts/smoke_images.sh avd-infrahub-candidate avd-portal-candidate avd-semaphore-candidate
+docker build -f Dockerfile.catalog -t avd-catalog-candidate .
+bash scripts/smoke_images.sh avd-infrahub-candidate avd-portal-candidate avd-semaphore-candidate avd-catalog-candidate
 ```
 
+The script takes the images in this order: Infrahub, Backstage portal, Semaphore and
+Streamlit Service Catalog. An optional fifth argument names the base image to compare
+the Infrahub image with.
+
 The smoke script checks server, worker, and task-manager imports, inherited
-Infrahub/SDK versions, package consistency, portal health, and Semaphore AVD
-versions and playbook syntax. Its containers have no external network access;
+Infrahub/SDK versions, package consistency, the Streamlit Service Catalog's health
+and imports, the Backstage portal's health, guest sign-in, actions and template dry
+runs, and Semaphore AVD versions and playbook syntax. Its containers have no external network access;
 it does not run deployment playbooks or device tests. CI runs this check
 independently of the E2E job when images or dependencies change.
 
@@ -73,6 +85,7 @@ independently of the E2E job when images or dependencies change.
 - **[Generators](./generators.md)** — the generator framework, file structure, and per-generator behaviour.
 - **[Transforms](./transforms.md)** — Python and Jinja2 transforms, queries, and content types.
 - **[Checks](./checks.md)** — proposed-change validation checks, including CloudVision configuration validation.
+- **[Portal](./portal.md)** — the Backstage portal: its packages, templates, actions, local development and tests. The Streamlit Service Catalog is in [`service_catalog/`](https://github.com/opsmill/infrahub-arista-avd/tree/main/service_catalog).
 
 ## AVD pipeline
 

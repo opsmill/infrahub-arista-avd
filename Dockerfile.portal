@@ -1,0 +1,50 @@
+# The Backstage portal image: the backend, which also serves the frontend.
+# Build context: the repository root. See docs/docs/developer-guide/portal.md.
+
+# Stage 1: install every dependency and build the frontend and the backend.
+FROM node:24-trixie-slim AS build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 g++ make \
+    && rm -rf /var/lib/apt/lists/*
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    YARN_ENABLE_TELEMETRY=0 \
+    BACKSTAGE_CLI_TELEMETRY_DISABLE=1
+WORKDIR /app
+COPY portal/ ./
+RUN corepack enable \
+    && yarn install --immutable \
+    && yarn tsc \
+    && yarn backstage-cli repo build --all
+
+# Stage 2: the backend's production dependencies only.
+FROM node:24-trixie-slim AS deps
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 g++ make \
+    && rm -rf /var/lib/apt/lists/*
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    YARN_ENABLE_TELEMETRY=0
+WORKDIR /app
+COPY --from=build /app/.yarn ./.yarn
+COPY --from=build /app/.yarnrc.yml /app/backstage.json /app/yarn.lock /app/package.json ./
+COPY --from=build /app/packages/backend/dist/skeleton.tar.gz ./
+RUN tar xzf skeleton.tar.gz && rm skeleton.tar.gz \
+    && corepack enable \
+    && yarn workspaces focus --all --production \
+    && rm -rf "$(yarn config get cacheFolder)"
+
+# Stage 3: the runtime image. /app belongs to the node user, which unpacks the
+# bundle and runs the backend.
+FROM node:24-trixie-slim
+ENV NODE_ENV=production \
+    NODE_OPTIONS=--no-node-snapshot
+RUN mkdir /app && chown node:node /app && chmod 755 /app
+WORKDIR /app
+USER node
+COPY --from=deps --chown=node:node /app ./
+COPY --from=build --chown=node:node /app/packages/backend/dist/bundle.tar.gz ./
+RUN tar xzf bundle.tar.gz && rm bundle.tar.gz
+COPY --chown=node:node portal/app-config.yaml portal/app-config.production.yaml ./
+COPY --chown=node:node portal/catalog ./catalog
+COPY --chown=node:node portal/templates ./templates
+EXPOSE 7007
+CMD ["node", "packages/backend", "--config", "app-config.yaml", "--config", "app-config.production.yaml"]

@@ -1,0 +1,63 @@
+---
+# Permissions of the backstage-portal account, which the Backstage portal uses
+# for every write (specs/010-backstage-service-portal/data-model.md).
+#
+# The account can view everything, and can create the five kinds the
+# portal's templates write and open proposed changes only on branches other
+# than the default branch (decision 4, "allow_other"). It holds no global
+# permission, so it cannot change main, merge, or manage accounts.
+#
+# Accounts, roles and permissions are not branch-aware, so this file is
+# loaded on the default branch, like triggers.yml. The account itself needs a
+# password, so `uv run invoke init-portal-account` creates it and adds it to
+# the group below.
+apiVersion: infrahub.app/v1
+kind: Object
+spec:
+  kind: CoreAccountGroup
+  data:
+    - name: Backstage portal
+      description: The account the Backstage portal writes with
+---
+apiVersion: infrahub.app/v1
+kind: Object
+spec:
+  kind: CoreAccountRole
+  data:
+    - name: Backstage portal writer
+      groups:
+        - Backstage portal
+      # The peer is the CoreBasePermission generic, so each permission is
+      # given with its concrete kind; existing ones are matched by their
+      # human-friendly ID instead of duplicated.
+      permissions:
+        kind: CoreObjectPermission
+        data:
+          - namespace: "*"
+            name: "*"
+            action: view
+            decision: 6
+          - namespace: Evpn
+            name: Tenant
+            action: create
+            decision: 4
+          - namespace: Ipam
+            name: VLAN
+            action: create
+            decision: 4
+          - namespace: Ipam
+            name: VRF
+            action: create
+            decision: 4
+          - namespace: Evpn
+            name: Svi
+            action: create
+            decision: 4
+          - namespace: Compute
+            name: PhysicalServer
+            action: create
+            decision: 4
+          - namespace: Core
+            name: ProposedChange
+            action: create
+            decision: 4

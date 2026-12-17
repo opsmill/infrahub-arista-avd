@@ -1,0 +1,161 @@
+---
+# Add Server (User Story 3): a server from a template, in a compute rack, on a
+# new branch; the portal waits for the cabling generator its creation
+# triggers, and opens a proposed change.
+# Contract: specs/010-backstage-service-portal/contracts/templates.md
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: add-server
+  title: Add Server
+  description: >-
+    Adds a server from a server template to a compute rack on a new branch,
+    waits for the server cabling generator, and opens a proposed change.
+  tags: [infrahub, compute]
+spec:
+  owner: group:default/network-team
+  type: service
+  parameters:
+    - title: Server
+      required: [name, rack, template, branch]
+      properties:
+        name:
+          title: Server name
+          type: string
+          ui:field: AvdUniqueName
+          ui:options:
+            kind: ComputePhysicalServer
+            what: Server
+        rack:
+          title: Rack
+          description: Compute racks only, with their pod
+          type: object
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: LocationRack
+            defaultBranch: true
+            filters:
+              rack_type__value: compute
+            labelTemplate: '{name.value} ({pod.node.name.value})'
+            storeLabel: true
+          properties:
+            id:
+              type: string
+              ui:backstage:
+                review:
+                  show: false
+            label:
+              title: Rack
+              type: string
+        template:
+          title: Server template
+          type: object
+          ui:field: InfrahubNodePicker
+          ui:options:
+            kind: TemplateComputePhysicalServer
+            defaultBranch: true
+            storeLabel: true
+          properties:
+            id:
+              type: string
+              ui:backstage:
+                review:
+                  show: false
+            label:
+              title: Server template
+              type: string
+        branch:
+          title: Branch
+          description: Derived from the server name
+          type: string
+          ui:field: AvdBranchName
+          ui:options:
+            prefix: add-server-
+            sourceField: name
+        reuseBranch:
+          title: Reuse the branch if it exists
+          type: boolean
+          default: false
+
+  steps:
+    - id: free-name
+      name: Check that the server name is free
+      action: infrahub:node:assertabsent
+      input:
+        kind: ComputePhysicalServer
+        filters:
+          name__value: ${{ parameters.name }}
+
+    - id: check
+      name: Check the branch
+      action: avd:preflight:check
+      input:
+        branch: ${{ parameters.branch }}
+        reuseBranch: ${{ parameters.reuseBranch }}
+
+    - id: branch
+      name: Create the branch
+      action: infrahub:branch:create
+      input:
+        name: ${{ parameters.branch }}
+        description: >-
+          Requested by ${{ user.entity.spec.profile.displayName or user.ref }}
+          through the portal: add server ${{ parameters.name }} to rack
+          ${{ parameters.rack.label }}.
+        reuseExisting: ${{ parameters.reuseBranch }}
+
+    # Created, not upserted: the server cabling trigger fires only when a
+    # server is created, and a create refuses an existing name.
+    - id: server
+      name: Create the server
+      action: infrahub:node:upsert
+      input:
+        kind: ComputePhysicalServer
+        mode: create
+        branch: ${{ steps.branch.output.name }}
+        data:
+          name:
+            value: ${{ parameters.name }}
+          status:
+            value: provisioning
+          rack:
+            id: ${{ parameters.rack.id }}
+          object_template:
+            id: ${{ parameters.template.id }}
+          # The generator target group; by name, so no read is needed.
+          member_of_groups:
+            - hfid: [servers]
+
+    - id: gen-cabling
+      name: Wait for the server cabling generator
+      action: avd:generator:await-trigger
+      input:
+        branch: ${{ steps.branch.output.name }}
+        node: ${{ steps.server.output.id }}
+        generator: generate-server-cabling
+        appearTimeout: 120
+        continueOnFailure: true
+
+    - id: pc
+      name: Open the proposed change
+      action: infrahub:proposedchange:create
+      input:
+        sourceBranch: ${{ steps.branch.output.name }}
+        name: 'Add server: ${{ parameters.name }}'
+        description: >-
+          Add server ${{ parameters.name }} from template
+          ${{ parameters.template.label }} to rack ${{ parameters.rack.label }}.
+          Requested by
+          ${{ user.entity.spec.profile.displayName or user.ref }} through the
+          portal.
+
+  output:
+    links:
+      - title: View server
+        url: ${{ steps.server.output.url }}
+      - title: View proposed change
+        url: ${{ steps.pc.output.url }}
+    text:
+      - title: Generators
+        content: |
+          - ${{ steps['gen-cabling'].output.summary }}

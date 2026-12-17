@@ -88,7 +88,10 @@ await client.execute_graphql(
 )
 ```
 
-See the service portal implementation in [`service_catalog/utils/api.py`](https://github.com/opsmill/infrahub-arista-avd/blob/main/service_catalog/utils/api.py) (`run_avd_pipeline()` and related helpers) for a working example.
+Both portals run generators this way. For working examples, see:
+
+- The Backstage portal's `avd:generator:run` action, which sends `CoreGeneratorDefinitionRun` with the generator definition ID and, optionally, the target node IDs, then reads the returned task until it finishes: [`portal/plugins/scaffolder-backend-module-avd/src/actions/generatorRun.ts`](https://github.com/opsmill/infrahub-arista-avd/blob/main/portal/plugins/scaffolder-backend-module-avd/src/actions/generatorRun.ts).
+- The Streamlit Service Catalog's `run_avd_pipeline()` and related helpers: [`service_catalog/utils/api.py`](https://github.com/opsmill/infrahub-arista-avd/blob/main/service_catalog/utils/api.py).
 
 ## Missing structured config
 

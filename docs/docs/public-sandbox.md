@@ -18,6 +18,7 @@ The local guides use `http://localhost` addresses and `uv run invoke` commands. 
 
 The sandbox does not include:
 
+- **The Backstage portal**. The day-2 guides also describe it, but it runs only on a local stack for now. It writes to Infrahub with the token of its own account, `backstage-portal`, and how the sandbox passes that token to the portal is not decided yet. Use the Service Catalog sections of the guides in the sandbox.
 - **Semaphore**. Its Ansible deployment, ANTA validation and ContainerLab tasks need devices that the sandbox cannot reach. Use a local stack for [Run ANTA after deployment](./how-to/run-anta-after-deployment.md) and [ContainerLab](./containerlab.md).
 - **CloudVision validation**. No seed fabric has `cloudvision_managed` set, so the `cv-config-validation` check skips every fabric.
 - **The Prefect task manager**. It is not public. To follow generator runs, open **Actions → Tasks** in Infrahub.
@@ -38,7 +39,7 @@ Sign in to Infrahub with the visitor account shown on the [sandbox page](https:/
 
 ### Day-2 workflows in the Service Catalog
 
-Open the [Service Catalog](https://portal-demo-arista-avd.opsmill.app), then follow [Add a network segment](./how-to/add-network-segment.md), [Add a server](./how-to/add-server.md), [Create a tenant](./how-to/create-tenant.md), or [Regenerate a fabric](./how-to/regenerate-fabric.md). Each workflow creates a branch. Links from the catalog open that branch in the public Infrahub interface.
+Open the [Service Catalog](https://portal-demo-arista-avd.opsmill.app), then follow the Streamlit Service Catalog section of [Add a network segment](./how-to/add-network-segment.md), [Add a server](./how-to/add-server.md), [Create a tenant](./how-to/create-tenant.md), or [Regenerate a fabric](./how-to/regenerate-fabric.md). Each workflow creates a branch. Links from the catalog open that branch in the public Infrahub interface.
 
 The Service Catalog asks you to sign in with the same visitor account you use for Infrahub. It makes every change with that account, so Infrahub applies the same permissions as in its own interface. To switch accounts, select **Sign out** in the sidebar.
 
@@ -55,14 +56,14 @@ The pipeline runs `uv run invoke sandbox-setup`. The task:
 3. Loads the `Common` seed data and the fabrics selected by `INFRAHUB_SEED_FABRICS`. When the variable is not set, it loads only `single-dc-l3ls`, which holds `Fabric-L3LS`.
 4. Registers `test-repository` as a read-only repository from `INFRAHUB_REPO_URL`, tracking the branch or tag in `INFRAHUB_REPO_REF` (`main` when it is not set). The repository is read-only because Infrahub checks that it can push to a read-write repository, and a public repository registered without credentials does not allow that.
 5. Waits up to 600 seconds for the repository to sync and stops with an error if the import fails.
-6. Loads the CloudVision check definition, its queries and webhook, and the generator triggers.
+6. Loads the CloudVision check definition, its queries and webhook, the generator triggers, and the Backstage portal's account group, role and permissions from `portal_permissions.yml`.
 7. Creates the branch `sandbox-generate-fabrics` and runs `generate-fabric` there for every loaded fabric. The generator triggers fire only on branches other than `main`, so the generator chain needs a branch.
 8. Waits up to 1,200 seconds for the generator chain to finish, then merges the branch into `main` and deletes it. It stops with an error if a task fails.
 9. Generates the `avd_eos_configuration` artifacts on `main` and stops with an error if any of them is not `Ready`.
 
 The task deletes a `sandbox-generate-fabrics` branch left by an earlier run before it creates a new one, so it can run twice.
 
-The task uses only `INFRAHUB_ADDRESS`, `INFRAHUB_API_TOKEN`, `INFRAHUB_REPO_URL`, `INFRAHUB_REPO_REF` and the optional `INFRAHUB_SEED_FABRICS`. It stops if `INFRAHUB_ADDRESS` or `INFRAHUB_API_TOKEN` is missing. It creates no accounts and changes no roles. All Infrahub requests go through the Infrahub Python SDK, which follows `INFRAHUB_RETRY_ON_FAILURE` and `INFRAHUB_RETRY_STATUS_CODES`.
+The task uses only `INFRAHUB_ADDRESS`, `INFRAHUB_API_TOKEN`, `INFRAHUB_REPO_URL`, `INFRAHUB_REPO_REF` and the optional `INFRAHUB_SEED_FABRICS`. It stops if `INFRAHUB_ADDRESS` or `INFRAHUB_API_TOKEN` is missing. It creates no accounts. It creates the `Backstage portal` account group and the `Backstage portal writer` role from `portal_permissions.yml`, but not the `backstage-portal` account or its token. All Infrahub requests go through the Infrahub Python SDK, which follows `INFRAHUB_RETRY_ON_FAILURE` and `INFRAHUB_RETRY_STATUS_CODES`.
 
 To load other fabrics, set `INFRAHUB_SEED_FABRICS` in `setup_env` to `all` or to a comma-separated list of fabric directories, such as `single-dc-l3ls,l2ls`. The task generates every fabric it loads, so each one adds to the setup time. The pipeline stops the setup task after 1,800 seconds. The walkthrough above uses `Fabric-L3LS` only.
 
@@ -73,6 +74,7 @@ The `Publish sandbox images` workflow publishes these images to OpsMill's Harbor
 - `registry.opsmill.io/opsmill/infrahub-enterprise-solution-arista-avd`: Infrahub Enterprise with the `solution_arista_avd` package, which the generators, transforms, and checks import. The sandbox runs the `infrahub-enterprise` driver, so set this image on its built-in `task-worker` component, with `{{ app.version }}` as the tag: `registry.opsmill.io/opsmill/infrahub-enterprise-solution-arista-avd:{{ app.version }}`. The tag then follows the sandbox's Infrahub version.
 - `registry.opsmill.io/opsmill/infrahub-solution-arista-avd`: the same on Infrahub Community, for deployments that run the `infrahub` driver.
 - `registry.opsmill.io/opsmill/infrahub-arista-avd/service-catalog`: the Service Catalog.
+- `registry.opsmill.io/opsmill/infrahub-arista-avd/portal`: the Backstage portal, tagged with the commit SHA and, for builds of `main`, `latest`. The sandbox does not run it yet.
 
 Each Infrahub image has one tag per Infrahub version, `<version>`, taken from the `INFRAHUB_BASE_VERSION` default in the `Dockerfile`. A tag exists only for a version this repository has been updated to, so update the repository to the sandbox's Infrahub version before the sandbox uses it.
 
